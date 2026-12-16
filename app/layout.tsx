@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   title: "WHV Finance",
   description: "New Zealand • 2027/2028",
   applicationName: "WHV Finance",
+  manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     title: "WHV Finance",
@@ -49,7 +50,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" className="dark" suppressHydrationWarning>
-      <body className={`${geistSans.variable} antialiased`}>
+      <body className={`${geistSans.className} antialiased`}>
         {children}
       </body>
     </html>
