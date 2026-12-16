@@ -94,6 +94,53 @@ function NumberInput({
   );
 }
 
+function ChartTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: Array<{ name?: string; value?: number | string; color?: string }>;
+  label?: string;
+}) {
+  if (!active || !payload?.length) return null;
+
+  return (
+    <div className="min-w-[155px] max-w-[220px] rounded-xl border border-zinc-700/80 bg-zinc-900/95 p-3 text-xs shadow-2xl backdrop-blur-md">
+      <p className="mb-2 border-b border-zinc-800 pb-1.5 font-bold text-zinc-200">
+        {label}
+      </p>
+      <div className="space-y-1.5">
+        {payload.map((item) => (
+          <div
+            key={String(item.name)}
+            className="flex items-center justify-between gap-4"
+          >
+            <span className="flex items-center gap-1.5 text-zinc-400">
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: item.color }}
+              />
+              {item.name}
+            </span>
+            <span
+              className={`font-semibold tabular-nums ${
+                item.name === "Sal. Líquido"
+                  ? "text-blue-300"
+                  : item.name === "Total Gastos"
+                  ? "text-red-300"
+                  : "text-emerald-300"
+              }`}
+            >
+              {nzd.format(Number(item.value))}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function BudgetDashboard({ userId }: { userId: string }) {
   const supabase = createClient();
   const topRef = useRef<HTMLDivElement>(null);
@@ -565,10 +612,20 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-              <XAxis dataKey="name" />
+              <XAxis
+                dataKey="name"
+                tick={{ fontSize: 11, fill: "#a1a1aa" }}
+                interval="preserveStartEnd"
+              />
               <YAxis tickFormatter={(v) => `$${Number(v).toFixed(0)}`} />
-              <Tooltip formatter={(v) => nzd.format(Number(v))} />
-              <Legend />
+              <Tooltip
+                content={<ChartTooltip />}
+                cursor={{ fill: "rgba(255, 255, 255, 0.05)" }}
+                wrapperStyle={{ outline: "none", zIndex: 50 }}
+              />
+              <Legend
+                wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }}
+              />
               <Bar dataKey="Sal. Líquido" fill="#2563eb" radius={[4, 4, 0, 0]} />
               <Bar dataKey="Total Gastos" fill="#dc2626" radius={[4, 4, 0, 0]} />
               <Bar dataKey="Economias" fill="#16a34a" radius={[4, 4, 0, 0]} />
