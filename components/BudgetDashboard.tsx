@@ -587,39 +587,40 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         </div>
       </div>
 
-      {/* LINHA 2: ECONOMIA TOTAL (MOVIDA PARA BAIXO) */}
+      {/* LINHA 2: ECONOMIA TOTAL (VISUAL COMPACTO VERDE, ABAIXO DO SELECIONE O MÊS) */}
       <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/50 to-zinc-900/90 p-5 shadow-sm">
         <div className="mb-4 flex items-center justify-between border-b border-emerald-500/30 pb-2">
           <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
             Economia Total
           </h2>
-          <span className="rounded-md bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-200">
+          <span className="rounded-md bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
             {formatMonthLabel(selectedMonth)}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/50 p-3.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
-              Economia no mês (NZD)
-            </p>
-            <p className="mt-1 text-lg font-bold tabular-nums text-emerald-200">
-              {nzd.format(monthSavings)}
-            </p>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:divide-x md:divide-emerald-500/20">
+          {/* Economia no mês + em reais */}
+          <div className="space-y-3 md:pr-4">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-zinc-300">Economia no mês (NZ)</span>
+              <strong className="text-base font-bold tabular-nums text-emerald-200">
+                {nzd.format(monthSavings)}
+              </strong>
+            </div>
+            <div className="flex items-center justify-between rounded-xl bg-emerald-500/10 px-3 py-2.5">
+              <span className="text-xs font-bold uppercase tracking-wide text-emerald-300">
+                Economia em Reais
+              </span>
+              <span className="text-base font-bold tabular-nums text-emerald-200">
+                {brl.format(monthSavings * fixed.exchange_rate)}
+              </span>
+            </div>
           </div>
 
-          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">
-              Economia em Reais
-            </p>
-            <p className="mt-1 text-lg font-bold tabular-nums text-emerald-200">
-              {brl.format(monthSavings * fixed.exchange_rate)}
-            </p>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/50 p-3.5">
-            <span className="text-xs text-zinc-300">Cotação NZD → BRL</span>
-            <div className="w-[86px]">
+          {/* Cotação */}
+          <div className="flex items-center justify-between gap-3 md:px-4">
+            <span className="text-sm text-zinc-300">Cotação NZD → BRL</span>
+            <div className="w-[90px]">
               <NumberInput
                 value={fixed.exchange_rate}
                 onChange={(v) => saveFixedField("exchange_rate", v)}
@@ -628,16 +629,19 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
             </div>
           </div>
 
-          <div className="flex flex-col justify-center rounded-xl border border-zinc-800/80 bg-zinc-950/50 p-3.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+          {/* Acumulado até o mês */}
+          <div className="flex flex-col justify-center gap-1 rounded-xl border border-emerald-500/20 bg-zinc-950/50 px-4 py-3 md:ml-4">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
               Acumulado até {formatMonthLabel(selectedMonth)}
-            </p>
-            <p className="mt-1 text-sm font-bold tabular-nums text-zinc-100">
-              {nzd.format(accumulatedToMonth)}{" "}
-              <span className="text-xs font-medium text-zinc-400">
-                ({brl.format(accumulatedToMonth * fixed.exchange_rate)})
+            </span>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-base font-bold tabular-nums text-zinc-100">
+                {nzd.format(accumulatedToMonth)}
               </span>
-            </p>
+              <span className="text-xs font-medium tabular-nums text-emerald-300/80">
+                {brl.format(accumulatedToMonth * fixed.exchange_rate)}
+              </span>
+            </div>
           </div>
         </div>
       </section>
