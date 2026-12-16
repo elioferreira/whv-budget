@@ -10,12 +10,30 @@ export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
   title: "WHV Finance",
   description: "New Zealand • 2027/2028",
+  applicationName: "WHV Finance",
+  appleWebApp: {
+    capable: true,
+    title: "WHV Finance",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/apple-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: "cover",
+  themeColor: "#09090b",
 };
 
 const geistSans = Geist({
