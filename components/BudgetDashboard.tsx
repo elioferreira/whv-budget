@@ -232,7 +232,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
     contingencies: 0,
   };
 
-  const selectedRow = rows.find((r) => r.month === selectedMonth);
   const selectedIdx = MONTHS.indexOf(selectedMonth);
   const nextMonth =
     selectedIdx >= 0 && selectedIdx < MONTHS.length - 1 ? MONTHS[selectedIdx + 1] : null;
@@ -366,8 +365,8 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
 
   if (loading) return <p className="p-6 text-sm text-zinc-500">Carregando orçamento...</p>;
 
-  const monthSavings = selectedRow?.savings ?? 0;
-  const accumulatedToMonth = selectedRow?.accumulated ?? 0;
+  // Total acumulado de TODOS os meses do período (NZD e BRL)
+  const totalAccumulated = rows.at(-1)?.accumulated ?? 0;
 
   return (
     <div className="space-y-6">
@@ -509,19 +508,13 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
             </div>
           </div>
 
-          <div className="mt-4 space-y-2">
+          <div className="mt-4">
             <div className="flex items-center justify-between rounded-lg bg-red-500/10 px-3 py-2">
               <span className="text-xs font-bold uppercase tracking-wide text-red-300">
-                Gastos desta semana
+                Gastos semanais totais
               </span>
               <span className="text-sm font-bold tabular-nums text-red-200">
                 {nzd.format(weeklyExpenseSum)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950/50 px-3 py-1.5 text-[11px] text-zinc-400">
-              <span>Acumulado no mês:</span>
-              <span className="font-semibold tabular-nums text-zinc-200">
-                {nzd.format(selectedRow?.totalExpenses ?? 0)}
               </span>
             </div>
           </div>
@@ -592,22 +585,19 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
             </div>
           </div>
 
-          {/* ECONOMIA TOTAL (VERDE) */}
+          {/* ECONOMIA TOTAL (SOMA DE TODOS OS MESES) */}
           <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/50 to-zinc-900/90 p-5 shadow-sm">
-            <div className="mb-3 flex items-center justify-between border-b border-emerald-500/30 pb-2">
+            <div className="mb-3 border-b border-emerald-500/30 pb-2">
               <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
                 Economia Total
               </h2>
-              <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-200">
-                {formatMonthLabel(selectedMonth)}
-              </span>
             </div>
 
             <div className="space-y-2.5 text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-zinc-300">Economia no mês (NZD)</span>
+                <span className="text-zinc-300">Economia em Dólar Neozelandês</span>
                 <strong className="tabular-nums text-emerald-200">
-                  {nzd.format(monthSavings)}
+                  {nzd.format(totalAccumulated)}
                 </strong>
               </div>
 
@@ -627,19 +617,9 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
                   Economia em Reais
                 </span>
                 <span className="text-sm font-bold tabular-nums text-emerald-200">
-                  {brl.format(monthSavings * fixed.exchange_rate)}
+                  {brl.format(totalAccumulated * fixed.exchange_rate)}
                 </span>
               </div>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between border-t border-emerald-500/20 pt-2 text-xs">
-              <span className="text-zinc-400">Acumulado até o mês</span>
-              <span className="font-semibold tabular-nums text-zinc-200">
-                {nzd.format(accumulatedToMonth)}{" "}
-                <span className="text-zinc-400">
-                  ({brl.format(accumulatedToMonth * fixed.exchange_rate)})
-                </span>
-              </span>
             </div>
           </div>
         </div>
