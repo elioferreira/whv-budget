@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="silver" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#94a3b8" />
+      <stop offset="45%" stop-color="#e2e8f0" />
+      <stop offset="100%" stop-color="#ffffff" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#09090b" />
+  <rect x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="#27272a" stroke-width="1.5" />
+  <g fill="url(#silver)">
+    <path d="M 13 52 C 20 36, 32 22, 50 11" stroke="url(#silver)" stroke-width="2.8" stroke-linecap="round" fill="none" />
+    <path d="M 16 44 C 10 39, 7 34, 6 28 C 11 31, 16 36, 19 41 Z" />
+    <path d="M 18 42 C 24 40, 30 36, 34 31 C 28 33, 23 36, 20 39 Z" />
+    <path d="M 22 34 C 15 28, 12 23, 11 17 C 16 20, 21 25, 25 31 Z" />
+    <path d="M 24 32 C 30 29, 36 25, 40 19 C 34 21, 29 25, 26 29 Z" />
+    <path d="M 29 25 C 23 19, 20 14, 20 8 C 24 11, 28 16, 31 22 Z" />
+    <path d="M 31 23 C 36 20, 42 16, 46 10 C 40 12, 35 16, 33 20 Z" />
+    <path d="M 36 17 C 31 12, 30 8, 30 4 C 33 6, 36 10, 38 15 Z" />
+    <path d="M 38 15 C 43 13, 48 10, 52 5 C 47 7, 42 10, 40 13 Z" />
+    <path d="M 44 13 C 48 9, 53 6, 56 5 C 53 9, 49 13, 46 15 Z" />
+  </g>
+</svg>
