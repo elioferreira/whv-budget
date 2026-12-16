@@ -31,7 +31,7 @@ function NzFlagCircle({ className = "h-12 w-12" }: { className?: string }) {
 
 export default function LoginPage() {
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-zinc-950 p-4">
+    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-zinc-950 p-4">
       <div className="pointer-events-none absolute -top-32 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-teal-500/15 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-32 right-1/4 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
 
