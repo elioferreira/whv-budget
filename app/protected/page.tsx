@@ -4,7 +4,7 @@ import BudgetDashboard from "@/components/BudgetDashboard";
 import Link from "next/link";
 
 
-const APP_NAME = "KiwiBudget"; // troque para: "Orçamento NZ", "Grana Kiwi", "Rota NZ", etc.
+const APP_NAME = "WHV Finance"; // troque para: "Orçamento NZ", "Grana Kiwi", "Rota NZ", etc.
 
 function NzFlagCircle({ className = "h-9 w-9" }: { className?: string }) {
   return (
@@ -75,7 +75,7 @@ export default async function ProtectedPage() {
               {APP_NAME}
             </h1>
             <p className="text-xs font-medium text-zinc-400">
-              Working Holiday · Nova Zelândia · 2027/2028
+                New Zealand · 2027/2028
             </p>
           </div>
         </div>
