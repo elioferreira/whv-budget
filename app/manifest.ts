@@ -6,7 +6,9 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "WHV Finance",
     description: "New Zealand • 2027/2028",
     start_url: "/protected",
+    scope: "/",
     display: "standalone",
+    orientation: "portrait",
     background_color: "#09090b",
     theme_color: "#09090b",
     icons: [
@@ -22,4 +24,5 @@ export default function manifest(): MetadataRoute.Manifest {
       },
     ],
   };
+  
 }
