@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import BudgetDashboard from "@/components/BudgetDashboard";
 import Link from "next/link";
 
+export const instant = false;
+
 const APP_NAME = "KiwiBudget"; // troque para: "Orçamento NZ", "Grana Kiwi", "Rota NZ", etc.
 
 function NzFlagCircle({ className = "h-9 w-9" }: { className?: string }) {
