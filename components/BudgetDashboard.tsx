@@ -19,7 +19,11 @@ const DEFAULT_FIXED: FixedData = {
   payday_weekday: 5,
 };
 
-const EXPENSE_FIELDS: { key: keyof Omit<MonthEntry, "month" | "weeks">; label: string; short: string }[] = [
+const EXPENSE_FIELDS: {
+  key: keyof Omit<MonthEntry, "month" | "weeks">;
+  label: string;
+  short: string;
+}[] = [
   { key: "fuel", label: "Combustível", short: "Comb." },
   { key: "camping", label: "Campings / Estacionamento", short: "Camp." },
   { key: "food", label: "Alimentação", short: "Alim." },
@@ -27,6 +31,17 @@ const EXPENSE_FIELDS: { key: keyof Omit<MonthEntry, "month" | "weeks">; label: s
   { key: "leisure", label: "Lazer / Passeios", short: "Lazer" },
   { key: "contingencies", label: "Imprevistos", short: "Imprev." },
 ];
+
+type ExpenseDraft = Record<keyof Omit<MonthEntry, "month" | "weeks">, number>;
+
+const EMPTY_DRAFT: ExpenseDraft = {
+  fuel: 0,
+  camping: 0,
+  food: 0,
+  internet: 0,
+  leisure: 0,
+  contingencies: 0,
+};
 
 const nzd = new Intl.NumberFormat("en-NZ", { style: "currency", currency: "NZD" });
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -148,6 +163,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
   const [fixed, setFixed] = useState<FixedData>(DEFAULT_FIXED);
   const [entries, setEntries] = useState<Record<string, MonthEntry>>({});
   const [selectedMonth, setSelectedMonth] = useState<string>("2027-09");
+  const [draft, setDraft] = useState<ExpenseDraft>(EMPTY_DRAFT);
   const [loading, setLoading] = useState(true);
   const [savingMsg, setSavingMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const [showCloseModal, setShowCloseModal] = useState(false);
@@ -198,6 +214,10 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
     load();
   }, [userId]);
 
+  useEffect(() => {
+    setDraft(EMPTY_DRAFT);
+  }, [selectedMonth]);
+
   const rows = useMemo(() => computeRows(fixed, MONTHS, entries), [fixed, entries]);
   const weeklyBase = useMemo(() => computeWeeklyBase(fixed), [fixed]);
 
@@ -214,13 +234,14 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
 
   const selectedRow = rows.find((r) => r.month === selectedMonth);
   const selectedIdx = MONTHS.indexOf(selectedMonth);
-  const nextMonth = selectedIdx >= 0 && selectedIdx < MONTHS.length - 1 ? MONTHS[selectedIdx + 1] : null;
+  const nextMonth =
+    selectedIdx >= 0 && selectedIdx < MONTHS.length - 1 ? MONTHS[selectedIdx + 1] : null;
 
   const [ySel, mSel] = selectedMonth.split("-").map(Number);
   const calendarFridays = paydaysInMonth(ySel, mSel - 1, Number(fixed.payday_weekday));
 
   const weeklyExpenseSum = EXPENSE_FIELDS.reduce(
-    (sum, f) => sum + Number(currentEntry[f.key] || 0),
+    (sum, f) => sum + Number(draft[f.key] || 0),
     0
   );
 
@@ -262,23 +283,8 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
     if (error) showMsg(`Erro ao salvar: ${error.message}`, true);
   }
 
-  function updateEntryLocal(field: keyof Omit<MonthEntry, "month">, value: number) {
-    setEntries((prev) => ({
-      ...prev,
-      [selectedMonth]: {
-        ...(prev[selectedMonth] ?? {
-          month: selectedMonth,
-          weeks: 0,
-          fuel: 0,
-          camping: 0,
-          food: 0,
-          internet: 0,
-          leisure: 0,
-          contingencies: 0,
-        }),
-        [field]: value,
-      },
-    }));
+  function updateDraft(field: keyof ExpenseDraft, value: number) {
+    setDraft((prev) => ({ ...prev, [field]: value }));
   }
 
   async function persistEntry(entry: MonthEntry, msg: string) {
@@ -295,8 +301,21 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
 
   async function registerWeek() {
     const nextWeeks = Number(currentEntry.weeks || 0) + 1;
-    const updated: MonthEntry = { ...currentEntry, weeks: nextWeeks };
+
+    const updated: MonthEntry = {
+      ...currentEntry,
+      weeks: nextWeeks,
+      fuel: Number(currentEntry.fuel || 0) + Number(draft.fuel || 0),
+      camping: Number(currentEntry.camping || 0) + Number(draft.camping || 0),
+      food: Number(currentEntry.food || 0) + Number(draft.food || 0),
+      internet: Number(currentEntry.internet || 0) + Number(draft.internet || 0),
+      leisure: Number(currentEntry.leisure || 0) + Number(draft.leisure || 0),
+      contingencies: Number(currentEntry.contingencies || 0) + Number(draft.contingencies || 0),
+    };
+
     setEntries((prev) => ({ ...prev, [selectedMonth]: updated }));
+    setDraft(EMPTY_DRAFT);
+
     await persistEntry(
       updated,
       `${formatMonthLabel(selectedMonth)}: semana ${nextWeeks} registrada`
@@ -321,8 +340,15 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
     const updated: MonthEntry = {
       ...currentEntry,
       weeks: 0,
+      fuel: 0,
+      camping: 0,
+      food: 0,
+      internet: 0,
+      leisure: 0,
+      contingencies: 0,
     };
     setEntries((prev) => ({ ...prev, [selectedMonth]: updated }));
+    setDraft(EMPTY_DRAFT);
     await persistEntry(updated, `Semanas de ${formatMonthLabel(selectedMonth)} zeradas`);
     setShowCloseModal(false);
   }
@@ -344,7 +370,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-6">
-      {/* MODAL DE ENCERRAR MÊS */}
       {showCloseModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
@@ -390,7 +415,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         </div>
       )}
 
-      {/* TOPO: 3 COLUNAS COM AS CORES DA PLANILHA */}
       <div
         ref={topRef}
         onKeyDown={handleTopKeyDown}
@@ -474,8 +498,8 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
                 <div key={f.key} className="grid grid-cols-[1fr_105px] items-center gap-3">
                   <span className="text-zinc-300">{f.label}</span>
                   <NumberInput
-                    value={Number(currentEntry[f.key] || 0)}
-                    onChange={(v) => updateEntryLocal(f.key, v)}
+                    value={Number(draft[f.key] || 0)}
+                    onChange={(v) => updateDraft(f.key, v)}
                     className={inputClass}
                   />
                 </div>
@@ -540,7 +564,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
             </div>
           </div>
 
-          {/* SELETOR DE MÊS + BOTÕES MESMA COR */}
           <div className="flex flex-1 flex-col justify-between rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/50 to-zinc-900/90 p-5 shadow-sm">
             <div className="space-y-3">
               <div className="grid grid-cols-[1fr_120px] items-center gap-3">

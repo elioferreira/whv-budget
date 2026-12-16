@@ -46,17 +46,15 @@ export function computeRows(
   const rows: MonthRow[] = [];
 
   for (const month of months) {
-    const [y, m] = month.split("-").map(Number);
     const e = entries[month];
-
-    // Começa em 0 se ainda não registrou nenhuma semana no mês
-    const weeks = e?.weeks !== undefined && e.weeks !== null ? Number(e.weeks) : 0;
+    const weeks = e?.weeks !== undefined && e?.weeks !== null ? Number(e.weeks) : 0;
 
     const gross = base.gross * weeks;
     const holidayPay = base.holidayPay * weeks;
     const tax = base.tax * weeks;
     const net = base.net * weeks;
 
+    // Gastos semanais multiplicados pelas semanas trabalhadas no mês
     const fuel = Number(e?.fuel ?? 0) * weeks;
     const camping = Number(e?.camping ?? 0) * weeks;
     const food = Number(e?.food ?? 0) * weeks;
