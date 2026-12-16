@@ -593,7 +593,15 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
               </h2>
             </div>
 
-            <div className="flex items-center justify-between gap-3">
+            <div className="space-y-2.5 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-300">Economia em Dólar Neozelandês</span>
+                <strong className="tabular-nums text-emerald-200">
+                  {nzd.format(totalAccumulated)}
+                </strong>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
                 <span className="text-zinc-300">Cotação NZD → BRL</span>
                 <div className="w-[86px]">
                   <NumberInput
@@ -603,16 +611,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
                   />
                 </div>
               </div>
-              
-            <div className="space-y-2.5 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-zinc-300">Economia em Dólar Neozelandês</span>
-                <strong className="tabular-nums text-emerald-200">
-                  {nzd.format(totalAccumulated)}
-                </strong>
-              </div>
 
-              
               <div className="flex items-center justify-between rounded-lg bg-emerald-500/10 px-2.5 py-1.5">
                 <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-300">
                   Economia em Reais
