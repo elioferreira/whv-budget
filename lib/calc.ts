@@ -54,13 +54,13 @@ export function computeRows(
     const tax = base.tax * weeks;
     const net = base.net * weeks;
 
-    // Gastos semanais multiplicados pelas semanas trabalhadas no mês
-    const fuel = Number(e?.fuel ?? 0) * weeks;
-    const camping = Number(e?.camping ?? 0) * weeks;
-    const food = Number(e?.food ?? 0) * weeks;
-    const internet = Number(e?.internet ?? 0) * weeks;
-    const leisure = Number(e?.leisure ?? 0) * weeks;
-    const contingencies = Number(e?.contingencies ?? 0) * weeks;
+    // Gastos já acumulados pelas semanas registradas (NÃO multiplicar por weeks de novo)
+    const fuel = Number(e?.fuel ?? 0);
+    const camping = Number(e?.camping ?? 0);
+    const food = Number(e?.food ?? 0);
+    const internet = Number(e?.internet ?? 0);
+    const leisure = Number(e?.leisure ?? 0);
+    const contingencies = Number(e?.contingencies ?? 0);
 
     const totalExpenses = fuel + camping + food + internet + leisure + contingencies;
     const savings = net - totalExpenses;
