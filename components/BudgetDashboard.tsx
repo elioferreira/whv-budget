@@ -44,7 +44,11 @@ const EMPTY_DRAFT: ExpenseDraft = {
   contingencies: 0,
 };
 
-const nzd = new Intl.NumberFormat("en-NZ", { style: "currency", currency: "NZD" });
+const numberBR = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const formatNzd = (value: number) => `$${numberBR.format(Number(value) || 0)}`;
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 const inputClass =
@@ -148,7 +152,7 @@ function ChartTooltip({
                   : "text-emerald-300"
               }`}
             >
-              {nzd.format(Number(item.value))}
+              {formatNzd(Number(item.value))}
             </span>
           </div>
         ))}
@@ -234,6 +238,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
     contingencies: 0,
   };
 
+  const selectedRow = rows.find((r) => r.month === selectedMonth);
   const selectedIdx = MONTHS.indexOf(selectedMonth);
   const nextMonth =
     selectedIdx >= 0 && selectedIdx < MONTHS.length - 1 ? MONTHS[selectedIdx + 1] : null;
@@ -381,6 +386,20 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-6">
+      {/* TOAST DE FEEDBACK */}
+      {savingMsg && (
+        <div
+          role="status"
+          className={`fixed bottom-4 right-4 z-50 max-w-[calc(100vw-2rem)] rounded-xl border px-4 py-2.5 text-xs font-medium shadow-2xl backdrop-blur-md ${
+            savingMsg.isError
+              ? "border-red-500/40 bg-red-950/90 text-red-200"
+              : "border-emerald-500/40 bg-emerald-950/90 text-emerald-200"
+          }`}
+        >
+          {savingMsg.text}
+        </div>
+      )}
+
       {/* MODAL DE ENCERRAR MÊS */}
       {showCloseModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
@@ -427,7 +446,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         </div>
       )}
 
-      {/* MODAL DE CONFIRMAR LIXEIRA (ZERAR MÊS) */}
+      {/* MODAL DE CONFIRMAR LIXEIRA */}
       {deleteTargetMonth && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-red-500/40 bg-zinc-900 p-6 shadow-2xl">
@@ -508,28 +527,44 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
               <div className="grid grid-cols-[1fr_105px] items-center gap-3 border-t border-blue-500/20 pt-3">
                 <span className="font-medium text-zinc-200">Salário bruto semanal</span>
                 <span className="text-right font-semibold tabular-nums text-zinc-100">
-                  {nzd.format(weeklyBase.gross)}
+                  {formatNzd(weeklyBase.gross)}
                 </span>
               </div>
               <div className="grid grid-cols-[1fr_105px] items-center gap-3">
                 <span className="text-xs leading-tight text-zinc-300 sm:text-sm">
-                  Holiday Pay <span className="text-blue-300">(+8% = {nzd.format(weeklyBase.holidayPay)})</span>
+                  Holiday Pay{" "}
+                  <span className="text-blue-300">
+                    (+8% = {formatNzd(weeklyBase.holidayPay)})
+                  </span>
                 </span>
-                <NumberInput
-                  value={Number((fixed.holiday_pay_rate * 100).toFixed(2))}
-                  onChange={(v) => saveFixedField("holiday_pay_rate", v / 100)}
-                  className={inputClass}
-                />
+                <div className="relative">
+                  <NumberInput
+                    value={Number((fixed.holiday_pay_rate * 100).toFixed(2))}
+                    onChange={(v) => saveFixedField("holiday_pay_rate", v / 100)}
+                    className={`${inputClass} pr-6`}
+                  />
+                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-zinc-400">
+                    %
+                  </span>
+                </div>
               </div>
               <div className="grid grid-cols-[1fr_105px] items-center gap-3">
                 <span className="text-xs leading-tight text-zinc-300 sm:text-sm">
-                  Imposto <span className="text-blue-300">(-{(fixed.tax_rate * 100).toFixed(2)}% = {nzd.format(weeklyBase.tax)})</span>
+                  Imposto{" "}
+                  <span className="text-blue-300">
+                    (-{(fixed.tax_rate * 100).toFixed(2)}% = {formatNzd(weeklyBase.tax)})
+                  </span>
                 </span>
-                <NumberInput
-                  value={Number((fixed.tax_rate * 100).toFixed(2))}
-                  onChange={(v) => saveFixedField("tax_rate", v / 100)}
-                  className={inputClass}
-                />
+                <div className="relative">
+                  <NumberInput
+                    value={Number((fixed.tax_rate * 100).toFixed(2))}
+                    onChange={(v) => saveFixedField("tax_rate", v / 100)}
+                    className={`${inputClass} pr-6`}
+                  />
+                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-zinc-400">
+                    %
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -539,7 +574,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
               Salário semanal líquido
             </span>
             <span className="text-sm font-bold tabular-nums text-blue-200">
-              {nzd.format(weeklyBase.net)}
+              {formatNzd(weeklyBase.net)}
             </span>
           </div>
         </div>
@@ -572,13 +607,13 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
                 Gastos semanais totais
               </span>
               <span className="text-sm font-bold tabular-nums text-red-200">
-                {nzd.format(weeklyExpenseSum)}
+                {formatNzd(weeklyExpenseSum)}
               </span>
             </div>
           </div>
         </div>
 
-        {/* SELECIONE O MÊS (TEAL) - ALINHADO COM OS OUTROS DOIS */}
+        {/* SELECIONE O MÊS (TEAL) */}
         <div className="flex flex-col justify-between rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/50 to-zinc-900/90 p-5 shadow-sm lg:col-span-4">
           <div className="space-y-3">
             <div className="mb-4 flex items-center justify-between gap-3 border-b border-teal-500/30 pb-2">
@@ -596,38 +631,71 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
               </select>
             </div>
 
+            {/* Bolinhas de progresso das semanas */}
             <div className="flex items-center justify-between rounded-lg bg-teal-500/10 px-3 py-2 text-xs">
               <span className="text-teal-200/80">Semanas registradas</span>
-              <span className="font-semibold tabular-nums text-teal-100">
-                {currentEntry.weeks} / {calendarFridays} sextas no mês
-              </span>
+              <div className="flex items-center gap-1.5">
+                {Array.from({ length: calendarFridays }).map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={`h-2 w-2 rounded-full transition-all duration-300 ${
+                      idx < currentEntry.weeks
+                        ? "scale-110 bg-teal-300 shadow-[0_0_8px_rgba(45,212,191,0.7)]"
+                        : "border border-teal-500/40 bg-zinc-950/60"
+                    }`}
+                  />
+                ))}
+                <span className="ml-1 font-semibold tabular-nums text-teal-100">
+                  {currentEntry.weeks}/{calendarFridays}
+                </span>
+              </div>
             </div>
 
-            {savingMsg && (
-              <p
-                className={`text-center text-[11px] font-medium ${
-                  savingMsg.isError ? "text-red-400" : "text-teal-300"
-                }`}
-              >
-                {savingMsg.text}
-              </p>
-            )}
+            {/* Mini-resumo do mês selecionado */}
+            <div className="space-y-1.5 rounded-lg border border-teal-500/20 bg-zinc-950/40 px-3 py-2 text-[11px]">
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-400">Líquido no mês</span>
+                <span className="font-semibold tabular-nums text-blue-300">
+                  {formatNzd(selectedRow?.net ?? 0)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-400">Gastos no mês</span>
+                <span className="font-semibold tabular-nums text-red-300">
+                  {formatNzd(selectedRow?.totalExpenses ?? 0)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-400">Economia no mês</span>
+                <span className="font-semibold tabular-nums text-emerald-300">
+                  {formatNzd(selectedRow?.savings ?? 0)}
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <button
-              onClick={registerWeek}
-              className="flex h-10 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-950/60 px-3 text-xs font-semibold text-teal-200 transition hover:bg-teal-900/60"
-            >
-              Registrar Semana ({currentEntry.weeks + 1})
-            </button>
-            <button
-              onClick={closeMonthAndAdvance}
-              disabled={!nextMonth}
-              className="flex h-10 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-950/60 px-3 text-xs font-semibold text-teal-200 transition hover:bg-teal-900/60 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Avançar →
-            </button>
+          <div className="mt-4 space-y-2.5">
+            <p className="text-center text-[11px] leading-snug text-teal-200/70">
+              Preencha os gastos da semana e toque em{" "}
+              <strong className="font-semibold text-teal-200">Registrar</strong> para somar ao mês.
+              Use <strong className="font-semibold text-teal-200">Avançar</strong> para trocar de mês.
+            </p>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                onClick={registerWeek}
+                className="flex h-10 items-center justify-center rounded-xl border border-teal-400/60 bg-teal-500/20 px-3 text-xs font-semibold text-teal-50 shadow-sm transition hover:bg-teal-500/30"
+              >
+                Registrar Semana ({currentEntry.weeks + 1})
+              </button>
+              <button
+                onClick={closeMonthAndAdvance}
+                disabled={!nextMonth}
+                className="flex h-10 items-center justify-center rounded-xl border border-zinc-700/80 bg-zinc-900/60 px-3 text-xs font-semibold text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Avançar →
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -644,7 +712,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
           <div className="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-zinc-950/40 px-4 py-3 text-sm">
             <span className="text-zinc-300">Economia em Dólar Neozelandês</span>
             <strong className="text-base font-bold tabular-nums text-emerald-200">
-              {nzd.format(totalAccumulated)}
+              {formatNzd(totalAccumulated)}
             </strong>
           </div>
 
@@ -735,44 +803,42 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
                   >
                     <td className="px-1.5 py-2 font-semibold text-zinc-100">{r.label}</td>
                     <td className="px-1.5 py-2 font-medium text-zinc-100">{r.weeks}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.gross)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.holidayPay)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.tax)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap font-medium text-zinc-100">{nzd.format(r.net)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.fuel)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.camping)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.food)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.internet)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.leisure)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.contingencies)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.gross)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.holidayPay)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.tax)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap font-medium text-zinc-100">{formatNzd(r.net)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.fuel)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.camping)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.food)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.internet)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.leisure)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.contingencies)}</td>
                     <td className="px-1.5 py-2 whitespace-nowrap font-medium text-red-400">
-                      {nzd.format(r.totalExpenses)}
+                      {formatNzd(r.totalExpenses)}
                     </td>
                     <td
                       className={`px-1.5 py-2 whitespace-nowrap font-bold ${
                         r.savings < 0 ? "text-red-400" : "text-emerald-400"
                       }`}
                     >
-                      {nzd.format(r.savings)}
+                      {formatNzd(r.savings)}
                     </td>
                     <td className="px-1.5 py-2 whitespace-nowrap text-zinc-400">
-                      {nzd.format(r.accumulated)}
+                      {formatNzd(r.accumulated)}
                     </td>
                     <td className="px-1.5 py-2 text-right">
-                      {isSelected && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteTargetMonth(r.month);
-                          }}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 transition hover:bg-red-500/20 hover:text-red-300"
-                          title={`Apagar ${r.label}`}
-                          aria-label={`Apagar ${r.label}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteTargetMonth(r.month);
+                        }}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-700/70 bg-zinc-900/60 text-zinc-500 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                        title={`Apagar ${r.label}`}
+                        aria-label={`Apagar ${r.label}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </td>
                   </tr>
                 );
