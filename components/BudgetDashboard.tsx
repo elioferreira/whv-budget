@@ -189,11 +189,10 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         });
       }
     } catch {
-      // ignora se não conseguir ler
+      // ignora
     }
   }, [userId]);
 
-  // Salva rascunho no localStorage conforme digita
   useEffect(() => {
     try {
       localStorage.setItem(`whv:draft:${userId}`, JSON.stringify(draft));
@@ -209,15 +208,18 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         supabase.from("monthly_entries").select("*").eq("user_id", userId),
       ]);
 
+      let loadedFixed: FixedData = DEFAULT_FIXED;
+
       if (fixedRow) {
-        setFixed({
+        loadedFixed = {
           hourly_rate: Number(fixedRow.hourly_rate ?? 23.95),
           hours_per_week: Number(fixedRow.hours_per_week ?? 40),
           holiday_pay_rate: Number(fixedRow.holiday_pay_rate ?? 0.08),
           tax_rate: Number(fixedRow.tax_rate ?? 0.3175),
           exchange_rate: Number(fixedRow.exchange_rate ?? 3.9),
           payday_weekday: Number(fixedRow.payday_weekday ?? 5),
-        });
+        };
+        setFixed(loadedFixed);
       } else {
         const grossW = DEFAULT_FIXED.hourly_rate * DEFAULT_FIXED.hours_per_week;
         await supabase.from("fixed_data").insert({
@@ -229,18 +231,35 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         });
       }
 
+      const base = computeWeeklyBase(loadedFixed);
       const map: Record<string, MonthEntry> = {};
+      const toFreeze: Array<{ month: string; entry: MonthEntry }> = [];
+
       (entriesRows ?? []).forEach((r) => {
-        map[r.month] = {
+        const weeks = Number(r.weeks ?? 0);
+        const hasAcc =
+          r.acc_net !== null && r.acc_net !== undefined && !Number.isNaN(Number(r.acc_net));
+
+        let accGross = hasAcc ? Number(r.acc_gross ?? 0) : undefined;
+        let accHoliday = hasAcc ? Number(r.acc_holiday_pay ?? 0) : undefined;
+        let accTax = hasAcc ? Number(r.acc_tax ?? 0) : undefined;
+        let accNet = hasAcc ? Number(r.acc_net ?? 0) : undefined;
+
+        // Migração automática: mês antigo com semanas mas sem acc_* congelado
+        if (!hasAcc && weeks > 0) {
+          accGross = base.gross * weeks;
+          accHoliday = base.holidayPay * weeks;
+          accTax = base.tax * weeks;
+          accNet = base.net * weeks;
+        }
+
+        const entry: MonthEntry = {
           month: r.month,
-          weeks: Number(r.weeks ?? 0),
-          acc_gross: r.acc_gross !== null && r.acc_gross !== undefined ? Number(r.acc_gross) : undefined,
-          acc_holiday_pay:
-            r.acc_holiday_pay !== null && r.acc_holiday_pay !== undefined
-              ? Number(r.acc_holiday_pay)
-              : undefined,
-          acc_tax: r.acc_tax !== null && r.acc_tax !== undefined ? Number(r.acc_tax) : undefined,
-          acc_net: r.acc_net !== null && r.acc_net !== undefined ? Number(r.acc_net) : undefined,
+          weeks,
+          acc_gross: accGross,
+          acc_holiday_pay: accHoliday,
+          acc_tax: accTax,
+          acc_net: accNet,
           fuel: Number(r.fuel ?? 0),
           camping: Number(r.camping ?? 0),
           food: Number(r.food ?? 0),
@@ -248,9 +267,41 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
           leisure: Number(r.leisure ?? 0),
           contingencies: Number(r.contingencies ?? 0),
         };
+
+        map[r.month] = entry;
+
+        if (!hasAcc && weeks > 0) {
+          toFreeze.push({ month: r.month, entry });
+        }
       });
+
       setEntries(map);
       setLoading(false);
+
+      // Persiste os meses congelados em background (uma vez)
+      if (toFreeze.length > 0) {
+        for (const item of toFreeze) {
+          const e = item.entry;
+          await supabase.from("monthly_entries").upsert(
+            {
+              month: e.month,
+              weeks: e.weeks,
+              acc_gross: e.acc_gross ?? null,
+              acc_holiday_pay: e.acc_holiday_pay ?? null,
+              acc_tax: e.acc_tax ?? null,
+              acc_net: e.acc_net ?? null,
+              fuel: e.fuel,
+              camping: e.camping,
+              food: e.food,
+              internet: e.internet,
+              leisure: e.leisure,
+              contingencies: e.contingencies,
+              user_id: userId,
+            },
+            { onConflict: "user_id,month" }
+          );
+        }
+      }
     }
     load();
   }, [userId]);
@@ -353,7 +404,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
   async function registerWeek() {
     const nextWeeks = Number(currentEntry.weeks || 0) + 1;
 
-    // Se o mês já tinha semanas no formato antigo (sem acc_*), converte o acumulado anterior
     const baseGross =
       currentEntry.acc_gross !== undefined
         ? currentEntry.acc_gross
@@ -371,7 +421,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         ? currentEntry.acc_net
         : weeklyBase.net * currentEntry.weeks;
 
-    // Acumula os ganhos desta semana com a carga horária atual, sem alterar as semanas passadas
     const updated: MonthEntry = {
       ...currentEntry,
       weeks: nextWeeks,
@@ -389,7 +438,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
 
     setEntries((prev) => ({ ...prev, [selectedMonth]: updated }));
 
-    // NÃO limpa o draft: mantém os gastos da última semana
     await persistEntry(
       updated,
       `${formatMonthLabel(selectedMonth)}: semana ${nextWeeks} registrada`
@@ -462,7 +510,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-6">
-      {/* TOAST DE FEEDBACK */}
       {savingMsg && (
         <div
           role="status"
@@ -476,7 +523,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         </div>
       )}
 
-      {/* MODAL DE ENCERRAR MÊS */}
       {showCloseModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
@@ -522,7 +568,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         </div>
       )}
 
-      {/* MODAL DE CONFIRMAR LIXEIRA */}
       {deleteTargetMonth && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-red-500/40 bg-zinc-900 p-6 shadow-2xl">
@@ -568,13 +613,12 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         </div>
       )}
 
-      {/* TOPO: 3 CARDS ALINHADOS */}
       <div
         ref={topRef}
         onKeyDown={handleTopKeyDown}
         className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12"
       >
-        {/* GANHOS SEMANAIS (AZUL) */}
+        {/* GANHOS SEMANAIS */}
         <div className="flex flex-col justify-between rounded-2xl border border-blue-500/30 bg-gradient-to-b from-blue-950/50 to-zinc-900/90 p-5 shadow-sm lg:col-span-4">
           <div>
             <div className="mb-4 border-b border-blue-500/30 pb-2 text-center">
@@ -600,6 +644,9 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
                   className={inputClass}
                 />
               </div>
+              <p className="text-[10px] leading-snug text-blue-300/80">
+                As horas por semana valem para a próxima semana registrada. Semanas já salvas mantêm o valor da época.
+              </p>
               <div className="grid grid-cols-[1fr_105px] items-center gap-3 border-t border-blue-500/20 pt-3">
                 <span className="font-medium text-zinc-200">Salário bruto semanal</span>
                 <span className="text-right font-semibold tabular-nums text-zinc-100">
@@ -655,7 +702,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
           </div>
         </div>
 
-        {/* GASTOS SEMANAIS (VERMELHO) */}
+        {/* GASTOS SEMANAIS */}
         <div className="flex flex-col justify-between rounded-2xl border border-red-500/30 bg-gradient-to-b from-red-950/50 to-zinc-900/90 p-5 shadow-sm lg:col-span-4">
           <div>
             <div className="mb-4 border-b border-red-500/30 pb-2 text-center">
@@ -689,7 +736,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
           </div>
         </div>
 
-        {/* SELECIONE O MÊS (TEAL) */}
+        {/* SELECIONE O MÊS */}
         <div className="flex flex-col justify-between rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/50 to-zinc-900/90 p-5 shadow-sm lg:col-span-4">
           <div className="space-y-3">
             <div className="mb-4 flex items-center justify-between gap-3 border-b border-teal-500/30 pb-2">
@@ -707,7 +754,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
               </select>
             </div>
 
-            {/* Bolinhas de progresso das semanas */}
             <div className="flex items-center justify-between rounded-lg bg-teal-500/10 px-3 py-2 text-xs">
               <span className="text-teal-200/80">Semanas registradas</span>
               <div className="flex items-center gap-1.5">
@@ -727,7 +773,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
               </div>
             </div>
 
-            {/* Mini-resumo do mês selecionado com cores fortes */}
             <div className="space-y-1.5 rounded-lg border border-teal-500/20 bg-zinc-950/40 px-3 py-2 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-zinc-400">Líquido no mês</span>
