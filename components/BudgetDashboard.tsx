@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
+import { Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   computeRows, computeWeeklyBase, formatMonthLabel, MONTHS, paydaysInMonth,
@@ -167,6 +168,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
   const [loading, setLoading] = useState(true);
   const [savingMsg, setSavingMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const [showCloseModal, setShowCloseModal] = useState(false);
+  const [deleteTargetMonth, setDeleteTargetMonth] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -335,9 +337,9 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
     }
   }
 
-  async function resetMonthWeeks() {
+  async function confirmResetMonth(month: string) {
     const updated: MonthEntry = {
-      ...currentEntry,
+      month,
       weeks: 0,
       fuel: 0,
       camping: 0,
@@ -346,10 +348,20 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
       leisure: 0,
       contingencies: 0,
     };
-    setEntries((prev) => ({ ...prev, [selectedMonth]: updated }));
-    setDraft(EMPTY_DRAFT);
-    await persistEntry(updated, `Semanas de ${formatMonthLabel(selectedMonth)} zeradas`);
-    setShowCloseModal(false);
+    setEntries((prev) => ({ ...prev, [month]: updated }));
+    if (month === selectedMonth) {
+      setDraft(EMPTY_DRAFT);
+    }
+    const { error } = await supabase.from("monthly_entries").upsert(
+      { ...updated, user_id: userId },
+      { onConflict: "user_id,month" }
+    );
+    setDeleteTargetMonth(null);
+    if (error) {
+      showMsg(`Erro ao zerar: ${error.message}`, true);
+    } else {
+      showMsg(`${formatMonthLabel(month)} zerado com sucesso`);
+    }
   }
 
   const chartData = useMemo(
@@ -369,6 +381,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-6">
+      {/* MODAL DE ENCERRAR MÊS */}
       {showCloseModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
@@ -414,7 +427,53 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         </div>
       )}
 
-      {/* TOPO: 3 COLUNAS */}
+      {/* MODAL DE CONFIRMAR LIXEIRA (ZERAR MÊS) */}
+      {deleteTargetMonth && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-red-500/40 bg-zinc-900 p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center rounded-full bg-red-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-red-300">
+                  Apagar mês
+                </span>
+                <h3 className="mt-2 text-lg font-bold text-zinc-100">
+                  Zerar {formatMonthLabel(deleteTargetMonth)}?
+                </h3>
+              </div>
+              <button
+                onClick={() => setDeleteTargetMonth(null)}
+                className="rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                aria-label="Fechar"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="mt-3 text-sm leading-relaxed text-zinc-300">
+              Tem certeza que deseja apagar todas as semanas e gastos registrados em{" "}
+              <strong className="text-zinc-100">{formatMonthLabel(deleteTargetMonth)}</strong>?
+              Essa ação não pode ser desfeita.
+            </p>
+
+            <div className="mt-6 grid grid-cols-2 gap-2.5">
+              <button
+                onClick={() => setDeleteTargetMonth(null)}
+                className="flex h-10 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-700"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={() => confirmResetMonth(deleteTargetMonth)}
+                className="flex h-10 items-center justify-center rounded-xl bg-red-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-red-500"
+              >
+                Sim, apagar mês
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TOPO: 3 CARDS ALINHADOS */}
       <div
         ref={topRef}
         onKeyDown={handleTopKeyDown}
@@ -475,7 +534,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between rounded-lg bg-blue-500/10 px-3 py-2">
+          <div className="mt-4 flex items-center justify-between rounded-lg bg-blue-500/10 px-3 py-2.5">
             <span className="text-xs font-bold uppercase tracking-wide text-blue-300">
               Salário semanal líquido
             </span>
@@ -508,7 +567,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
           </div>
 
           <div className="mt-4">
-            <div className="flex items-center justify-between rounded-lg bg-red-500/10 px-3 py-2">
+            <div className="flex items-center justify-between rounded-lg bg-red-500/10 px-3 py-2.5">
               <span className="text-xs font-bold uppercase tracking-wide text-red-300">
                 Gastos semanais totais
               </span>
@@ -519,110 +578,97 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
           </div>
         </div>
 
-        {/* COLUNA 3: ECONOMIA TOTAL (VERDE) EM CIMA + SELECIONE O MÊS (TEAL) EMBAIXO */}
-        <div className="flex flex-col justify-between gap-5 lg:col-span-4">
-          {/* ECONOMIA TOTAL (SOMA DE TODOS OS MESES) */}
-          <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/50 to-zinc-900/90 p-5 shadow-sm">
-            <div className="mb-3 border-b border-emerald-500/30 pb-2">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
-                Economia Total
-              </h2>
+        {/* SELECIONE O MÊS (TEAL) - ALINHADO COM OS OUTROS DOIS */}
+        <div className="flex flex-col justify-between rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/50 to-zinc-900/90 p-5 shadow-sm lg:col-span-4">
+          <div className="space-y-3">
+            <div className="mb-4 flex items-center justify-between gap-3 border-b border-teal-500/30 pb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-teal-300">
+                Selecione o Mês
+              </span>
+              <select
+                className="w-[130px] rounded-lg border border-teal-500/40 bg-zinc-950/80 px-3 py-1.5 text-center text-sm font-semibold text-zinc-100 focus:border-teal-400 focus:outline-none"
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+              >
+                {MONTHS.map((m) => (
+                  <option key={m} value={m}>{formatMonthLabel(m)}</option>
+                ))}
+              </select>
             </div>
 
-            <div className="space-y-2.5 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-zinc-300">Economia em Dólar Neozelandês</span>
-                <strong className="tabular-nums text-emerald-200">
-                  {nzd.format(totalAccumulated)}
-                </strong>
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-zinc-300">Cotação NZD → BRL</span>
-                <div className="w-[86px]">
-                  <NumberInput
-                    value={fixed.exchange_rate}
-                    onChange={(v) => saveFixedField("exchange_rate", v)}
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg bg-emerald-500/10 px-2.5 py-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-300">
-                  Economia em Reais
-                </span>
-                <span className="text-sm font-bold tabular-nums text-emerald-200">
-                  {brl.format(totalAccumulated * fixed.exchange_rate)}
-                </span>
-              </div>
+            <div className="flex items-center justify-between rounded-lg bg-teal-500/10 px-3 py-2 text-xs">
+              <span className="text-teal-200/80">Semanas registradas</span>
+              <span className="font-semibold tabular-nums text-teal-100">
+                {currentEntry.weeks} / {calendarFridays} sextas no mês
+              </span>
             </div>
+
+            {savingMsg && (
+              <p
+                className={`text-center text-[11px] font-medium ${
+                  savingMsg.isError ? "text-red-400" : "text-teal-300"
+                }`}
+              >
+                {savingMsg.text}
+              </p>
+            )}
           </div>
 
-          {/* SELECIONE O MÊS */}
-          <div className="flex flex-1 flex-col justify-between rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/50 to-zinc-900/90 p-5 shadow-sm">
-            <div className="space-y-3">
-              <div className="mb-4 flex items-center justify-between gap-3 border-b border-teal-500/30 pb-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-teal-300">
-                  Selecione o Mês
-                </span>
-                <select
-                  className="w-[130px] rounded-lg border border-teal-500/40 bg-zinc-950/80 px-3 py-1.5 text-center text-sm font-semibold text-zinc-100 focus:border-teal-400 focus:outline-none"
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                >
-                  {MONTHS.map((m) => (
-                    <option key={m} value={m}>{formatMonthLabel(m)}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg bg-teal-500/10 px-3 py-2 text-xs">
-                <span className="text-teal-200/80">Semanas registradas</span>
-                <span className="font-semibold tabular-nums text-teal-100">
-                  {currentEntry.weeks} / {calendarFridays} sextas no mês
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-2.5">
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  onClick={registerWeek}
-                  className="flex h-10 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-950/60 px-3 text-xs font-semibold text-teal-200 transition hover:bg-teal-900/60"
-                >
-                  Registrar Semana ({currentEntry.weeks + 1})
-                </button>
-                <button
-                  onClick={closeMonthAndAdvance}
-                  disabled={!nextMonth}
-                  className="flex h-10 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-950/60 px-3 text-xs font-semibold text-teal-200 transition hover:bg-teal-900/60 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Avançar →
-                </button>
-              </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  onClick={resetMonthWeeks}
-                  className="text-[11px] text-zinc-400 underline decoration-zinc-600 underline-offset-2 transition hover:text-red-400"
-                >
-                  Zerar semanas do mês
-                </button>
-                {savingMsg && (
-                  <span
-                    className={`text-[11px] font-medium ${
-                      savingMsg.isError ? "text-red-400" : "text-teal-300"
-                    }`}
-                  >
-                    {savingMsg.text}
-                  </span>
-                )}
-              </div>
-            </div>
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
+            <button
+              onClick={registerWeek}
+              className="flex h-10 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-950/60 px-3 text-xs font-semibold text-teal-200 transition hover:bg-teal-900/60"
+            >
+              Registrar Semana ({currentEntry.weeks + 1})
+            </button>
+            <button
+              onClick={closeMonthAndAdvance}
+              disabled={!nextMonth}
+              className="flex h-10 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-950/60 px-3 text-xs font-semibold text-teal-200 transition hover:bg-teal-900/60 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Avançar →
+            </button>
           </div>
         </div>
       </div>
+
+      {/* ECONOMIA TOTAL (SOMA DE TODOS OS MESES) */}
+      <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/50 to-zinc-900/90 p-5 shadow-sm">
+        <div className="mb-4 border-b border-emerald-500/30 pb-2 text-center sm:text-left">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+            Economia Total
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-3">
+          <div className="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-zinc-950/40 px-4 py-3 text-sm">
+            <span className="text-zinc-300">Economia em Dólar Neozelandês</span>
+            <strong className="text-base font-bold tabular-nums text-emerald-200">
+              {nzd.format(totalAccumulated)}
+            </strong>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-zinc-950/40 px-4 py-3 text-sm">
+            <span className="text-zinc-300">Cotação NZD → BRL</span>
+            <div className="w-[86px]">
+              <NumberInput
+                value={fixed.exchange_rate}
+                onChange={(v) => saveFixedField("exchange_rate", v)}
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl bg-emerald-500/10 px-4 py-3">
+            <span className="text-xs font-bold uppercase tracking-wide text-emerald-300">
+              Economia em Reais
+            </span>
+            <span className="text-base font-bold tabular-nums text-emerald-200">
+              {brl.format(totalAccumulated * fixed.exchange_rate)}
+            </span>
+          </div>
+        </div>
+      </section>
 
       {/* GRÁFICO */}
       <section className="rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5 shadow-sm">
@@ -673,44 +719,64 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
                 <th className="px-1.5 py-2">Total Gastos</th>
                 <th className="px-1.5 py-2">Economias</th>
                 <th className="px-1.5 py-2">Acum.</th>
+                <th className="px-1.5 py-2 text-right">Ação</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr
-                  key={r.month}
-                  onClick={() => setSelectedMonth(r.month)}
-                  className={`cursor-pointer border-b border-zinc-800 transition hover:bg-zinc-800/50 ${
-                    selectedMonth === r.month ? "bg-teal-950/50" : ""
-                  }`}
-                >
-                  <td className="px-1.5 py-2 font-semibold text-zinc-100">{r.label}</td>
-                  <td className="px-1.5 py-2 font-medium text-zinc-100">{r.weeks}</td>
-                  <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.gross)}</td>
-                  <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.holidayPay)}</td>
-                  <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.tax)}</td>
-                  <td className="px-1.5 py-2 whitespace-nowrap font-medium text-zinc-100">{nzd.format(r.net)}</td>
-                  <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.fuel)}</td>
-                  <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.camping)}</td>
-                  <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.food)}</td>
-                  <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.internet)}</td>
-                  <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.leisure)}</td>
-                  <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.contingencies)}</td>
-                  <td className="px-1.5 py-2 whitespace-nowrap font-medium text-red-400">
-                    {nzd.format(r.totalExpenses)}
-                  </td>
-                  <td
-                    className={`px-1.5 py-2 whitespace-nowrap font-bold ${
-                      r.savings < 0 ? "text-red-400" : "text-emerald-400"
+              {rows.map((r) => {
+                const isSelected = selectedMonth === r.month;
+                return (
+                  <tr
+                    key={r.month}
+                    onClick={() => setSelectedMonth(r.month)}
+                    className={`cursor-pointer border-b border-zinc-800 transition hover:bg-zinc-800/50 ${
+                      isSelected ? "bg-teal-950/50" : ""
                     }`}
                   >
-                    {nzd.format(r.savings)}
-                  </td>
-                  <td className="px-1.5 py-2 whitespace-nowrap text-zinc-400">
-                    {nzd.format(r.accumulated)}
-                  </td>
-                </tr>
-              ))}
+                    <td className="px-1.5 py-2 font-semibold text-zinc-100">{r.label}</td>
+                    <td className="px-1.5 py-2 font-medium text-zinc-100">{r.weeks}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.gross)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.holidayPay)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.tax)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap font-medium text-zinc-100">{nzd.format(r.net)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.fuel)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.camping)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.food)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.internet)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.leisure)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{nzd.format(r.contingencies)}</td>
+                    <td className="px-1.5 py-2 whitespace-nowrap font-medium text-red-400">
+                      {nzd.format(r.totalExpenses)}
+                    </td>
+                    <td
+                      className={`px-1.5 py-2 whitespace-nowrap font-bold ${
+                        r.savings < 0 ? "text-red-400" : "text-emerald-400"
+                      }`}
+                    >
+                      {nzd.format(r.savings)}
+                    </td>
+                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-400">
+                      {nzd.format(r.accumulated)}
+                    </td>
+                    <td className="px-1.5 py-2 text-right">
+                      {isSelected && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteTargetMonth(r.month);
+                          }}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 transition hover:bg-red-500/20 hover:text-red-300"
+                          title={`Apagar ${r.label}`}
+                          aria-label={`Apagar ${r.label}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
