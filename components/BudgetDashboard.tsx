@@ -7,9 +7,9 @@ import {
 import { Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
-  computeRows, computeWeeklyBase, formatMonthLabel, MONTHS, paydaysInMonth,
+  computeWeeklyBase, formatMonthLabel, MONTHS, paydaysInMonth,
 } from "@/lib/calc";
-import type { FixedData, MonthEntry } from "@/types/budget";
+import type { FixedData, MonthEntry, MonthRow } from "@/types/budget";
 
 const DEFAULT_FIXED: FixedData = {
   hourly_rate: 23.95,
@@ -21,7 +21,7 @@ const DEFAULT_FIXED: FixedData = {
 };
 
 const EXPENSE_FIELDS: {
-  key: keyof Omit<MonthEntry, "month" | "weeks" | "acc_gross" | "acc_holiday_pay" | "acc_tax" | "acc_net">;
+  key: "fuel" | "camping" | "food" | "internet" | "leisure" | "contingencies";
   label: string;
 }[] = [
   { key: "fuel", label: "Combustível" },
@@ -41,6 +41,13 @@ const EMPTY_DRAFT: ExpenseDraft = {
   internet: 0,
   leisure: 0,
   contingencies: 0,
+};
+
+type Snapshot = {
+  acc_gross: number;
+  acc_holiday_pay: number;
+  acc_tax: number;
+  acc_net: number;
 };
 
 const numberBR = new Intl.NumberFormat("pt-BR", {
@@ -160,6 +167,64 @@ function ChartTooltip({
   );
 }
 
+// Cálculo local que SEMPRE respeita o acumulado congelado por semana (acc_*)
+function computeRowsFrozen(
+  fixed: FixedData,
+  months: string[],
+  entries: Record<string, MonthEntry>,
+): MonthRow[] {
+  const base = computeWeeklyBase(fixed);
+  let accumulated = 0;
+  const rows: MonthRow[] = [];
+
+  for (const month of months) {
+    const e = entries[month];
+    const weeks = e?.weeks !== undefined && e?.weeks !== null ? Number(e.weeks) : 0;
+
+    const hasAcc =
+      e?.acc_net !== undefined &&
+      e?.acc_net !== null &&
+      !Number.isNaN(Number(e.acc_net));
+
+    const gross = hasAcc ? Number(e?.acc_gross ?? 0) : base.gross * weeks;
+    const holidayPay = hasAcc ? Number(e?.acc_holiday_pay ?? 0) : base.holidayPay * weeks;
+    const tax = hasAcc ? Number(e?.acc_tax ?? 0) : base.tax * weeks;
+    const net = hasAcc ? Number(e?.acc_net ?? 0) : base.net * weeks;
+
+    const fuel = Number(e?.fuel ?? 0);
+    const camping = Number(e?.camping ?? 0);
+    const food = Number(e?.food ?? 0);
+    const internet = Number(e?.internet ?? 0);
+    const leisure = Number(e?.leisure ?? 0);
+    const contingencies = Number(e?.contingencies ?? 0);
+
+    const totalExpenses = fuel + camping + food + internet + leisure + contingencies;
+    const savings = net - totalExpenses;
+    accumulated += savings;
+
+    rows.push({
+      month,
+      label: formatMonthLabel(month),
+      weeks,
+      gross,
+      holidayPay,
+      tax,
+      net,
+      fuel,
+      camping,
+      food,
+      internet,
+      leisure,
+      contingencies,
+      totalExpenses,
+      savings,
+      accumulated,
+    });
+  }
+
+  return rows;
+}
+
 export default function BudgetDashboard({ userId }: { userId: string }) {
   const supabase = createClient();
   const topRef = useRef<HTMLDivElement>(null);
@@ -173,7 +238,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
   const [showCloseModal, setShowCloseModal] = useState(false);
   const [deleteTargetMonth, setDeleteTargetMonth] = useState<string | null>(null);
 
-  // Carrega rascunho salvo (mantém os gastos da última semana)
+  // Carrega rascunho salvo
   useEffect(() => {
     try {
       const raw = localStorage.getItem(`whv:draft:${userId}`);
@@ -201,6 +266,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
     }
   }, [draft, userId]);
 
+  // Carrega dados do Supabase + backup de snapshots do localStorage
   useEffect(() => {
     async function load() {
       const [{ data: fixedRow }, { data: entriesRows }] = await Promise.all([
@@ -231,29 +297,100 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         });
       }
 
+      let localSnaps: Record<string, Snapshot> = {};
+      try {
+        const rawSnaps = localStorage.getItem(`whv:snaps:${userId}`);
+        if (rawSnaps) localSnaps = JSON.parse(rawSnaps);
+      } catch {
+        localSnaps = {};
+      }
+
       const base = computeWeeklyBase(loadedFixed);
       const map: Record<string, MonthEntry> = {};
-      const toFreeze: Array<{ month: string; entry: MonthEntry }> = [];
+      const toPersist: Array<{ month: string; entry: MonthEntry }> = [];
+      const nextSnaps: Record<string, Snapshot> = { ...localSnaps };
 
       (entriesRows ?? []).forEach((r) => {
         const weeks = Number(r.weeks ?? 0);
-        const hasAcc =
-          r.acc_net !== null && r.acc_net !== undefined && !Number.isNaN(Number(r.acc_net));
 
-        let accGross = hasAcc ? Number(r.acc_gross ?? 0) : undefined;
-        let accHoliday = hasAcc ? Number(r.acc_holiday_pay ?? 0) : undefined;
-        let accTax = hasAcc ? Number(r.acc_tax ?? 0) : undefined;
-        let accNet = hasAcc ? Number(r.acc_net ?? 0) : undefined;
+        const dbHasAcc =
+          r.acc_net !== null &&
+          r.acc_net !== undefined &&
+          !Number.isNaN(Number(r.acc_net));
 
-        // Migração automática: mês antigo com semanas mas sem acc_* congelado
-        if (!hasAcc && weeks > 0) {
+        const snap = localSnaps[r.month];
+
+        let accGross: number | undefined;
+        let accHoliday: number | undefined;
+        let accTax: number | undefined;
+        let accNet: number | undefined;
+
+        if (dbHasAcc) {
+          accGross = Number(r.acc_gross ?? 0);
+          accHoliday = Number(r.acc_holiday_pay ?? 0);
+          accTax = Number(r.acc_tax ?? 0);
+          accNet = Number(r.acc_net ?? 0);
+          nextSnaps[r.month] = {
+            acc_gross: accGross,
+            acc_holiday_pay: accHoliday,
+            acc_tax: accTax,
+            acc_net: accNet,
+          };
+        } else if (snap) {
+          // Usa snapshot local se o banco ainda não tem acc_*
+          accGross = snap.acc_gross;
+          accHoliday = snap.acc_holiday_pay;
+          accTax = snap.acc_tax;
+          accNet = snap.acc_net;
+          toPersist.push({
+            month: r.month,
+            entry: {
+              month: r.month,
+              weeks,
+              acc_gross: accGross,
+              acc_holiday_pay: accHoliday,
+              acc_tax: accTax,
+              acc_net: accNet,
+              fuel: Number(r.fuel ?? 0),
+              camping: Number(r.camping ?? 0),
+              food: Number(r.food ?? 0),
+              internet: Number(r.internet ?? 0),
+              leisure: Number(r.leisure ?? 0),
+              contingencies: Number(r.contingencies ?? 0),
+            },
+          });
+        } else if (weeks > 0) {
+          // Migração inicial de mês antigo
           accGross = base.gross * weeks;
           accHoliday = base.holidayPay * weeks;
           accTax = base.tax * weeks;
           accNet = base.net * weeks;
+          nextSnaps[r.month] = {
+            acc_gross: accGross,
+            acc_holiday_pay: accHoliday,
+            acc_tax: accTax,
+            acc_net: accNet,
+          };
+          toPersist.push({
+            month: r.month,
+            entry: {
+              month: r.month,
+              weeks,
+              acc_gross: accGross,
+              acc_holiday_pay: accHoliday,
+              acc_tax: accTax,
+              acc_net: accNet,
+              fuel: Number(r.fuel ?? 0),
+              camping: Number(r.camping ?? 0),
+              food: Number(r.food ?? 0),
+              internet: Number(r.internet ?? 0),
+              leisure: Number(r.leisure ?? 0),
+              contingencies: Number(r.contingencies ?? 0),
+            },
+          });
         }
 
-        const entry: MonthEntry = {
+        map[r.month] = {
           month: r.month,
           weeks,
           acc_gross: accGross,
@@ -267,29 +404,46 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
           leisure: Number(r.leisure ?? 0),
           contingencies: Number(r.contingencies ?? 0),
         };
-
-        map[r.month] = entry;
-
-        if (!hasAcc && weeks > 0) {
-          toFreeze.push({ month: r.month, entry });
-        }
       });
+
+      try {
+        localStorage.setItem(`whv:snaps:${userId}`, JSON.stringify(nextSnaps));
+      } catch {
+        // ignora
+      }
 
       setEntries(map);
       setLoading(false);
 
-      // Persiste os meses congelados em background (uma vez)
-      if (toFreeze.length > 0) {
-        for (const item of toFreeze) {
-          const e = item.entry;
+      // Tenta sincronizar snapshots/migração com o banco (se as colunas acc_* existirem)
+      for (const item of toPersist) {
+        const e = item.entry;
+        const payloadFull = {
+          month: e.month,
+          weeks: e.weeks,
+          acc_gross: e.acc_gross ?? null,
+          acc_holiday_pay: e.acc_holiday_pay ?? null,
+          acc_tax: e.acc_tax ?? null,
+          acc_net: e.acc_net ?? null,
+          fuel: e.fuel,
+          camping: e.camping,
+          food: e.food,
+          internet: e.internet,
+          leisure: e.leisure,
+          contingencies: e.contingencies,
+          user_id: userId,
+        };
+
+        const { error } = await supabase
+          .from("monthly_entries")
+          .upsert(payloadFull, { onConflict: "user_id,month" });
+
+        // Se a coluna acc_* ainda não existir no banco, salva sem elas para não perder o resto
+        if (error) {
           await supabase.from("monthly_entries").upsert(
             {
               month: e.month,
               weeks: e.weeks,
-              acc_gross: e.acc_gross ?? null,
-              acc_holiday_pay: e.acc_holiday_pay ?? null,
-              acc_tax: e.acc_tax ?? null,
-              acc_net: e.acc_net ?? null,
               fuel: e.fuel,
               camping: e.camping,
               food: e.food,
@@ -306,7 +460,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
     load();
   }, [userId]);
 
-  const rows = useMemo(() => computeRows(fixed, MONTHS, entries), [fixed, entries]);
+  const rows = useMemo(() => computeRowsFrozen(fixed, MONTHS, entries), [fixed, entries]);
   const weeklyBase = useMemo(() => computeWeeklyBase(fixed), [fixed]);
 
   const currentEntry: MonthEntry = entries[selectedMonth] ?? {
@@ -336,6 +490,32 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
   function showMsg(text: string, isError = false) {
     setSavingMsg({ text, isError });
     setTimeout(() => setSavingMsg(null), 3500);
+  }
+
+  function saveSnapshotLocal(month: string, entry: MonthEntry) {
+    try {
+      const raw = localStorage.getItem(`whv:snaps:${userId}`);
+      const snaps: Record<string, Snapshot> = raw ? JSON.parse(raw) : {};
+      if (
+        entry.acc_net !== undefined &&
+        entry.acc_gross !== undefined &&
+        entry.acc_holiday_pay !== undefined &&
+        entry.acc_tax !== undefined
+      ) {
+        snaps[month] = {
+          acc_gross: entry.acc_gross,
+          acc_holiday_pay: entry.acc_holiday_pay,
+          acc_tax: entry.acc_tax,
+          acc_net: entry.acc_net,
+        };
+        localStorage.setItem(`whv:snaps:${userId}`, JSON.stringify(snaps));
+      } else {
+        delete snaps[month];
+        localStorage.setItem(`whv:snaps:${userId}`, JSON.stringify(snaps));
+      }
+    } catch {
+      // ignora
+    }
   }
 
   function handleTopKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
@@ -376,7 +556,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
   }
 
   async function persistEntry(entry: MonthEntry, msg: string) {
-    const payload = {
+    const payloadFull = {
       month: entry.month,
       weeks: entry.weeks,
       acc_gross: entry.acc_gross ?? null,
@@ -391,11 +571,33 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
       contingencies: entry.contingencies,
       user_id: userId,
     };
-    const { error } = await supabase.from("monthly_entries").upsert(payload, {
-      onConflict: "user_id,month",
-    });
+
+    const { error } = await supabase
+      .from("monthly_entries")
+      .upsert(payloadFull, { onConflict: "user_id,month" });
+
     if (error) {
-      showMsg(`Erro ao salvar: ${error.message}`, true);
+      // Fallback se as colunas acc_* não existirem ainda
+      const { error: fallbackError } = await supabase.from("monthly_entries").upsert(
+        {
+          month: entry.month,
+          weeks: entry.weeks,
+          fuel: entry.fuel,
+          camping: entry.camping,
+          food: entry.food,
+          internet: entry.internet,
+          leisure: entry.leisure,
+          contingencies: entry.contingencies,
+          user_id: userId,
+        },
+        { onConflict: "user_id,month" }
+      );
+
+      if (fallbackError) {
+        showMsg(`Erro ao salvar: ${fallbackError.message}`, true);
+      } else {
+        showMsg(msg, false);
+      }
     } else {
       showMsg(msg, false);
     }
@@ -437,6 +639,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
     };
 
     setEntries((prev) => ({ ...prev, [selectedMonth]: updated }));
+    saveSnapshotLocal(selectedMonth, updated);
 
     await persistEntry(
       updated,
@@ -474,6 +677,8 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
       contingencies: 0,
     };
     setEntries((prev) => ({ ...prev, [month]: updated }));
+    saveSnapshotLocal(month, updated);
+
     const { error } = await supabase.from("monthly_entries").upsert(
       {
         ...updated,
@@ -485,9 +690,27 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
       },
       { onConflict: "user_id,month" }
     );
+
+    if (error) {
+      await supabase.from("monthly_entries").upsert(
+        {
+          month,
+          weeks: 0,
+          fuel: 0,
+          camping: 0,
+          food: 0,
+          internet: 0,
+          leisure: 0,
+          contingencies: 0,
+          user_id: userId,
+        },
+        { onConflict: "user_id,month" }
+      );
+    }
+
     setDeleteTargetMonth(null);
     if (error) {
-      showMsg(`Erro ao zerar: ${error.message}`, true);
+      showMsg(`${formatMonthLabel(month)} zerado (localmente)`);
     } else {
       showMsg(`${formatMonthLabel(month)} zerado com sucesso`);
     }
