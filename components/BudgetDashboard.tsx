@@ -1,17 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-} from "recharts";
 import { Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   computeWeeklyBase, formatMonthLabel, MONTHS, paydaysInMonth,
 } from "@/lib/calc";
 import type { FixedData, MonthEntry, MonthRow } from "@/types/budget";
-import BottomToolbar from "@/components/BottomToolbar";
+import BottomToolbar, { type AppView } from "@/components/BottomToolbar";
 import QuickExpenseLogger, { type QuickCategoryKey } from "@/components/QuickExpenseLogger";
+import ChartsAndSummary from "@/components/ChartsAndSummary";
+import WalletManager from "@/components/WalletManager";
 
 const DEFAULT_FIXED: FixedData = {
   hourly_rate: 23.95,
@@ -34,7 +33,10 @@ const EXPENSE_FIELDS: {
   { key: "contingencies", label: "Imprevistos" },
 ];
 
-type ExpenseDraft = Record<"fuel" | "camping" | "food" | "internet" | "leisure" | "contingencies", number>;
+type ExpenseDraft = Record<
+  "fuel" | "camping" | "food" | "internet" | "leisure" | "contingencies",
+  number
+>;
 
 const EMPTY_DRAFT: ExpenseDraft = {
   fuel: 0,
@@ -122,57 +124,10 @@ function NumberInput({
   );
 }
 
-function ChartTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: Array<{ name?: string; value?: number | string; color?: string }>;
-  label?: string;
-}) {
-  if (!active || !payload?.length) return null;
-
-  return (
-    <div className="min-w-[155px] max-w-[220px] rounded-xl border border-zinc-700/80 bg-zinc-900/95 p-3 text-xs shadow-2xl backdrop-blur-md">
-      <p className="mb-2 border-b border-zinc-800 pb-1.5 font-bold text-zinc-200">
-        {label}
-      </p>
-      <div className="space-y-1.5">
-        {payload.map((item) => (
-          <div
-            key={String(item.name)}
-            className="flex items-center justify-between gap-4"
-          >
-            <span className="flex items-center gap-1.5 text-zinc-400">
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: item.color }}
-              />
-              {item.name}
-            </span>
-            <span
-              className={`font-semibold tabular-nums ${
-                item.name === "Sal. Líquido"
-                  ? "text-blue-300"
-                  : item.name === "Total Gastos"
-                  ? "text-red-300"
-                  : "text-emerald-300"
-              }`}
-            >
-              {formatNzd(Number(item.value))}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function computeRowsFrozen(
   fixed: FixedData,
   months: string[],
-  entries: Record<string, MonthEntry>,
+  entries: Record<string, MonthEntry>
 ): MonthRow[] {
   const base = computeWeeklyBase(fixed);
   let accumulated = 0;
@@ -236,7 +191,7 @@ export default function BudgetDashboard({
   const supabase = createClient();
   const topRef = useRef<HTMLDivElement>(null);
 
-  const [view, setView] = useState<"dashboard" | "logger">("dashboard");
+  const [view, setView] = useState<AppView>("dashboard");
   const [pendingQuickCount, setPendingQuickCount] = useState(0);
 
   const [fixed, setFixed] = useState<FixedData>(DEFAULT_FIXED);
@@ -248,7 +203,6 @@ export default function BudgetDashboard({
   const [showCloseModal, setShowCloseModal] = useState(false);
   const [deleteTargetMonth, setDeleteTargetMonth] = useState<string | null>(null);
 
-  // Carrega contagem inicial de itens pendentes para o badge do toolbar
   useEffect(() => {
     try {
       const raw = localStorage.getItem(`whv:quick:${userId}`);
@@ -261,7 +215,6 @@ export default function BudgetDashboard({
     }
   }, [userId]);
 
-  // Carrega rascunho salvo
   useEffect(() => {
     try {
       const raw = localStorage.getItem(`whv:draft:${userId}`);
@@ -289,7 +242,6 @@ export default function BudgetDashboard({
     }
   }, [draft, userId]);
 
-  // Carrega dados do Supabase + backup de snapshots do localStorage
   useEffect(() => {
     async function load() {
       const [{ data: fixedRow }, { data: entriesRows }] = await Promise.all([
@@ -748,24 +700,10 @@ export default function BudgetDashboard({
     }));
     setView("dashboard");
     window.scrollTo({ top: 0, behavior: "smooth" });
-    showMsg(`${count} ${count === 1 ? "gasto enviado" : "gastos enviados"} para Gastos Semanais de ${formatMonthLabel(selectedMonth)}!`);
+    showMsg(
+      `${count} ${count === 1 ? "gasto enviado" : "gastos enviados"} para Gastos Semanais de ${formatMonthLabel(selectedMonth)}!`
+    );
   }
-
-  function handleScrollTo(id: string) {
-    const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  const chartData = useMemo(
-    () =>
-      rows.map((r) => ({
-        name: r.label,
-        "Sal. Líquido": Number(r.net.toFixed(2)),
-        "Total Gastos": Number(r.totalExpenses.toFixed(2)),
-        Economias: Number(r.savings.toFixed(2)),
-      })),
-    [rows]
-  );
 
   if (loading) return <p className="p-6 text-sm text-zinc-500">Carregando orçamento...</p>;
 
@@ -787,7 +725,7 @@ export default function BudgetDashboard({
         </div>
       )}
 
-      {/* MODAIS (mantidos no dashboard) */}
+      {/* MODAIS */}
       {showCloseModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
@@ -878,8 +816,8 @@ export default function BudgetDashboard({
         </div>
       )}
 
-      {/* CONTEÚDO: VIEW DASHBOARD OU VIEW ANOTADOR */}
-      {view === "logger" ? (
+      {/* VIEWS */}
+      {view === "logger" && (
         <QuickExpenseLogger
           userId={userId}
           monthLabel={formatMonthLabel(selectedMonth)}
@@ -887,7 +825,28 @@ export default function BudgetDashboard({
           onPendingChange={setPendingQuickCount}
           onToast={showMsg}
         />
-      ) : (
+      )}
+
+      {view === "charts" && (
+        <ChartsAndSummary
+          rows={rows}
+          selectedMonth={selectedMonth}
+          onSelectMonth={setSelectedMonth}
+          onRequestDeleteMonth={setDeleteTargetMonth}
+          exchangeRate={fixed.exchange_rate}
+        />
+      )}
+
+      {view === "wallet" && (
+        <WalletManager
+          userId={userId}
+          exchangeRate={fixed.exchange_rate}
+          totalBudgetSavings={totalAccumulated}
+          onToast={showMsg}
+        />
+      )}
+
+      {view === "dashboard" && (
         <>
           <div
             ref={topRef}
@@ -1134,125 +1093,13 @@ export default function BudgetDashboard({
               </div>
             </div>
           </section>
-
-          {/* GRÁFICO */}
-          <section id="grafico-whv" className="scroll-mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5 shadow-sm">
-            <h2 className="mb-4 text-lg font-bold text-zinc-100">FINANCEIRO WHV</h2>
-            <div className="h-80 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis
-                    dataKey="name"
-                    tick={{ fontSize: 11, fill: "#a1a1aa" }}
-                    interval="preserveStartEnd"
-                  />
-                  <YAxis tickFormatter={(v) => `$${Number(v).toFixed(0)}`} />
-                  <Tooltip
-                    content={<ChartTooltip />}
-                    cursor={{ fill: "rgba(255, 255, 255, 0.05)" }}
-                    wrapperStyle={{ outline: "none", zIndex: 50 }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
-                  <Bar dataKey="Sal. Líquido" fill="#2563eb" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Total Gastos" fill="#dc2626" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Economias" fill="#16a34a" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </section>
-
-          {/* TABELA */}
-          <section id="tabela-mensal" className="scroll-mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-4 shadow-sm">
-            <h2 className="mb-3 text-base font-semibold text-zinc-100">Resumo Mensal (SET/27 → SET/28)</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[11px] xl:text-xs">
-                <thead>
-                  <tr className="border-b border-zinc-700 bg-zinc-800/80 text-[10px] uppercase text-zinc-300">
-                    <th className="px-1.5 py-2">Mês</th>
-                    <th className="px-1.5 py-2">Sem.</th>
-                    <th className="px-1.5 py-2">Bruto</th>
-                    <th className="px-1.5 py-2">Hol. Pay</th>
-                    <th className="px-1.5 py-2">Impostos</th>
-                    <th className="px-1.5 py-2">Líquido</th>
-                    <th className="px-1.5 py-2">Comb.</th>
-                    <th className="px-1.5 py-2">Camp.</th>
-                    <th className="px-1.5 py-2">Alim.</th>
-                    <th className="px-1.5 py-2">Internet</th>
-                    <th className="px-1.5 py-2">Lazer</th>
-                    <th className="px-1.5 py-2">Imprev.</th>
-                    <th className="px-1.5 py-2">Total Gastos</th>
-                    <th className="px-1.5 py-2">Economias</th>
-                    <th className="px-1.5 py-2">Acum.</th>
-                    <th className="px-1.5 py-2 text-right">Ação</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => {
-                    const isSelected = selectedMonth === r.month;
-                    return (
-                      <tr
-                        key={r.month}
-                        onClick={() => setSelectedMonth(r.month)}
-                        className={`cursor-pointer border-b border-zinc-800 transition hover:bg-zinc-800/50 ${
-                          isSelected ? "bg-teal-950/50" : ""
-                        }`}
-                      >
-                        <td className="px-1.5 py-2 font-semibold text-zinc-100">{r.label}</td>
-                        <td className="px-1.5 py-2 font-medium text-zinc-100">{r.weeks}</td>
-                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.gross)}</td>
-                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.holidayPay)}</td>
-                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.tax)}</td>
-                        <td className="px-1.5 py-2 whitespace-nowrap font-medium text-zinc-100">{formatNzd(r.net)}</td>
-                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.fuel)}</td>
-                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.camping)}</td>
-                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.food)}</td>
-                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.internet)}</td>
-                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.leisure)}</td>
-                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.contingencies)}</td>
-                        <td className="px-1.5 py-2 whitespace-nowrap font-medium text-red-400">
-                          {formatNzd(r.totalExpenses)}
-                        </td>
-                        <td
-                          className={`px-1.5 py-2 whitespace-nowrap font-bold ${
-                            r.savings < 0 ? "text-red-400" : "text-emerald-400"
-                          }`}
-                        >
-                          {formatNzd(r.savings)}
-                        </td>
-                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-400">
-                          {formatNzd(r.accumulated)}
-                        </td>
-                        <td className="px-1.5 py-2 text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeleteTargetMonth(r.month);
-                            }}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-700/70 bg-zinc-900/60 text-zinc-500 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
-                            title={`Apagar ${r.label}`}
-                            aria-label={`Apagar ${r.label}`}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
         </>
       )}
 
       {/* TOOLBAR INFERIOR */}
       <BottomToolbar
         activeView={view}
-        onSelectDashboard={() => setView("dashboard")}
-        onSelectLogger={() => setView("logger")}
-        onScrollTo={handleScrollTo}
+        onSelectView={setView}
         pendingCount={pendingQuickCount}
         isAdmin={isAdmin}
       />
