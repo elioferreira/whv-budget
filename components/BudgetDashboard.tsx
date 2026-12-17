@@ -10,6 +10,8 @@ import {
   computeWeeklyBase, formatMonthLabel, MONTHS, paydaysInMonth,
 } from "@/lib/calc";
 import type { FixedData, MonthEntry, MonthRow } from "@/types/budget";
+import BottomToolbar from "@/components/BottomToolbar";
+import QuickExpenseLogger, { type QuickCategoryKey } from "@/components/QuickExpenseLogger";
 
 const DEFAULT_FIXED: FixedData = {
   hourly_rate: 23.95,
@@ -167,7 +169,6 @@ function ChartTooltip({
   );
 }
 
-// Cálculo local que SEMPRE respeita o acumulado congelado por semana (acc_*)
 function computeRowsFrozen(
   fixed: FixedData,
   months: string[],
@@ -225,9 +226,18 @@ function computeRowsFrozen(
   return rows;
 }
 
-export default function BudgetDashboard({ userId }: { userId: string }) {
+export default function BudgetDashboard({
+  userId,
+  isAdmin = false,
+}: {
+  userId: string;
+  isAdmin?: boolean;
+}) {
   const supabase = createClient();
   const topRef = useRef<HTMLDivElement>(null);
+
+  const [view, setView] = useState<"dashboard" | "logger">("dashboard");
+  const [pendingQuickCount, setPendingQuickCount] = useState(0);
 
   const [fixed, setFixed] = useState<FixedData>(DEFAULT_FIXED);
   const [entries, setEntries] = useState<Record<string, MonthEntry>>({});
@@ -237,6 +247,19 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
   const [savingMsg, setSavingMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const [showCloseModal, setShowCloseModal] = useState(false);
   const [deleteTargetMonth, setDeleteTargetMonth] = useState<string | null>(null);
+
+  // Carrega contagem inicial de itens pendentes para o badge do toolbar
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(`whv:quick:${userId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setPendingQuickCount(parsed.length);
+      }
+    } catch {
+      // ignora
+    }
+  }, [userId]);
 
   // Carrega rascunho salvo
   useEffect(() => {
@@ -337,7 +360,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
             acc_net: accNet,
           };
         } else if (snap) {
-          // Usa snapshot local se o banco ainda não tem acc_*
           accGross = snap.acc_gross;
           accHoliday = snap.acc_holiday_pay;
           accTax = snap.acc_tax;
@@ -360,7 +382,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
             },
           });
         } else if (weeks > 0) {
-          // Migração inicial de mês antigo
           accGross = base.gross * weeks;
           accHoliday = base.holidayPay * weeks;
           accTax = base.tax * weeks;
@@ -415,7 +436,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
       setEntries(map);
       setLoading(false);
 
-      // Tenta sincronizar snapshots/migração com o banco (se as colunas acc_* existirem)
       for (const item of toPersist) {
         const e = item.entry;
         const payloadFull = {
@@ -438,7 +458,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
           .from("monthly_entries")
           .upsert(payloadFull, { onConflict: "user_id,month" });
 
-        // Se a coluna acc_* ainda não existir no banco, salva sem elas para não perder o resto
         if (error) {
           await supabase.from("monthly_entries").upsert(
             {
@@ -577,7 +596,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
       .upsert(payloadFull, { onConflict: "user_id,month" });
 
     if (error) {
-      // Fallback se as colunas acc_* não existirem ainda
       const { error: fallbackError } = await supabase.from("monthly_entries").upsert(
         {
           month: entry.month,
@@ -716,6 +734,28 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
     }
   }
 
+  function handleApplyQuickToDraft(
+    totals: Record<QuickCategoryKey, number>,
+    count: number
+  ) {
+    setDraft((prev) => ({
+      fuel: Number(prev.fuel || 0) + Number(totals.fuel || 0),
+      camping: Number(prev.camping || 0) + Number(totals.camping || 0),
+      food: Number(prev.food || 0) + Number(totals.food || 0),
+      internet: Number(prev.internet || 0) + Number(totals.internet || 0),
+      leisure: Number(prev.leisure || 0) + Number(totals.leisure || 0),
+      contingencies: Number(prev.contingencies || 0) + Number(totals.contingencies || 0),
+    }));
+    setView("dashboard");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    showMsg(`${count} ${count === 1 ? "gasto enviado" : "gastos enviados"} para Gastos Semanais de ${formatMonthLabel(selectedMonth)}!`);
+  }
+
+  function handleScrollTo(id: string) {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   const chartData = useMemo(
     () =>
       rows.map((r) => ({
@@ -732,11 +772,12 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
   const totalAccumulated = rows.at(-1)?.accumulated ?? 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-28">
+      {/* TOAST */}
       {savingMsg && (
         <div
           role="status"
-          className={`fixed bottom-4 right-4 z-50 max-w-[calc(100vw-2rem)] rounded-xl border px-4 py-2.5 text-xs font-medium shadow-2xl backdrop-blur-md ${
+          className={`fixed bottom-24 right-4 z-50 max-w-[calc(100vw-2rem)] rounded-xl border px-4 py-2.5 text-xs font-medium shadow-2xl backdrop-blur-md ${
             savingMsg.isError
               ? "border-red-500/40 bg-red-950/90 text-red-200"
               : "border-emerald-500/40 bg-emerald-950/90 text-emerald-200"
@@ -746,6 +787,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         </div>
       )}
 
+      {/* MODAIS (mantidos no dashboard) */}
       {showCloseModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
@@ -836,361 +878,384 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         </div>
       )}
 
-      <div
-        ref={topRef}
-        onKeyDown={handleTopKeyDown}
-        className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12"
-      >
-        {/* GANHOS SEMANAIS */}
-        <div className="flex flex-col justify-between rounded-2xl border border-blue-500/30 bg-gradient-to-b from-blue-950/50 to-zinc-900/90 p-5 shadow-sm lg:col-span-4">
-          <div>
-            <div className="mb-4 border-b border-blue-500/30 pb-2 text-center">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-300">
-                Ganhos Semanais
-              </h2>
+      {/* CONTEÚDO: VIEW DASHBOARD OU VIEW ANOTADOR */}
+      {view === "logger" ? (
+        <QuickExpenseLogger
+          userId={userId}
+          monthLabel={formatMonthLabel(selectedMonth)}
+          onApplyToDraft={handleApplyQuickToDraft}
+          onPendingChange={setPendingQuickCount}
+          onToast={showMsg}
+        />
+      ) : (
+        <>
+          <div
+            ref={topRef}
+            onKeyDown={handleTopKeyDown}
+            className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12"
+          >
+            {/* GANHOS SEMANAIS */}
+            <div className="flex flex-col justify-between rounded-2xl border border-blue-500/30 bg-gradient-to-b from-blue-950/50 to-zinc-900/90 p-5 shadow-sm lg:col-span-4">
+              <div>
+                <div className="mb-4 border-b border-blue-500/30 pb-2 text-center">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-blue-300">
+                    Ganhos Semanais
+                  </h2>
+                </div>
+                <div className="space-y-3 text-sm">
+                  <div className="grid grid-cols-[1fr_105px] items-center gap-3">
+                    <span className="text-zinc-300">Salário por hora</span>
+                    <NumberInput
+                      value={fixed.hourly_rate}
+                      onChange={(v) => saveFixedField("hourly_rate", v)}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="grid grid-cols-[1fr_105px] items-center gap-3">
+                    <span className="text-zinc-300">Horas por semana</span>
+                    <NumberInput
+                      value={fixed.hours_per_week}
+                      onChange={(v) => saveFixedField("hours_per_week", v)}
+                      allowDecimals={false}
+                      className={inputClass}
+                    />
+                  </div>
+                  <p className="text-[10px] leading-snug text-blue-300/80">
+                    As horas por semana valem para a próxima semana registrada. Semanas já salvas mantêm o valor da época.
+                  </p>
+                  <div className="grid grid-cols-[1fr_105px] items-center gap-3 border-t border-blue-500/20 pt-3">
+                    <span className="font-medium text-zinc-200">Salário bruto semanal</span>
+                    <span className="text-right font-semibold tabular-nums text-zinc-100">
+                      {formatNzd(weeklyBase.gross)}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-[1fr_105px] items-center gap-3">
+                    <span className="text-xs leading-tight text-zinc-300 sm:text-sm">
+                      Holiday Pay{" "}
+                      <span className="text-blue-300">
+                        (+8% = {formatNzd(weeklyBase.holidayPay)})
+                      </span>
+                    </span>
+                    <div className="relative">
+                      <NumberInput
+                        value={Number((fixed.holiday_pay_rate * 100).toFixed(2))}
+                        onChange={(v) => saveFixedField("holiday_pay_rate", v / 100)}
+                        className={`${inputClass} pr-6`}
+                      />
+                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-zinc-400">
+                        %
+                      </span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-[1fr_105px] items-center gap-3">
+                    <span className="text-xs leading-tight text-zinc-300 sm:text-sm">
+                      Imposto{" "}
+                      <span className="text-blue-300">
+                        (-{(fixed.tax_rate * 100).toFixed(2)}% = {formatNzd(weeklyBase.tax)})
+                      </span>
+                    </span>
+                    <div className="relative">
+                      <NumberInput
+                        value={Number((fixed.tax_rate * 100).toFixed(2))}
+                        onChange={(v) => saveFixedField("tax_rate", v / 100)}
+                        className={`${inputClass} pr-6`}
+                      />
+                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-zinc-400">
+                        %
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between rounded-lg bg-blue-500/10 px-3 py-2.5">
+                <span className="text-xs font-bold uppercase tracking-wide text-blue-300">
+                  Salário semanal líquido
+                </span>
+                <span className="text-sm font-bold tabular-nums text-blue-200">
+                  {formatNzd(weeklyBase.net)}
+                </span>
+              </div>
             </div>
-            <div className="space-y-3 text-sm">
-              <div className="grid grid-cols-[1fr_105px] items-center gap-3">
-                <span className="text-zinc-300">Salário por hora</span>
-                <NumberInput
-                  value={fixed.hourly_rate}
-                  onChange={(v) => saveFixedField("hourly_rate", v)}
-                  className={inputClass}
-                />
+
+            {/* GASTOS SEMANAIS */}
+            <div className="flex flex-col justify-between rounded-2xl border border-red-500/30 bg-gradient-to-b from-red-950/50 to-zinc-900/90 p-5 shadow-sm lg:col-span-4">
+              <div>
+                <div className="mb-4 border-b border-red-500/30 pb-2 text-center">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-red-300">
+                    Gastos Semanais ({formatMonthLabel(selectedMonth)})
+                  </h2>
+                </div>
+                <div className="space-y-3 text-sm">
+                  {EXPENSE_FIELDS.map((f) => (
+                    <div key={f.key} className="grid grid-cols-[1fr_105px] items-center gap-3">
+                      <span className="text-zinc-300">{f.label}</span>
+                      <NumberInput
+                        value={Number(draft[f.key] || 0)}
+                        onChange={(v) => updateDraft(f.key, v)}
+                        className={inputClass}
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
-              <div className="grid grid-cols-[1fr_105px] items-center gap-3">
-                <span className="text-zinc-300">Horas por semana</span>
-                <NumberInput
-                  value={fixed.hours_per_week}
-                  onChange={(v) => saveFixedField("hours_per_week", v)}
-                  allowDecimals={false}
-                  className={inputClass}
-                />
-              </div>
-              <p className="text-[10px] leading-snug text-blue-300/80">
-                As horas por semana valem para a próxima semana registrada. Semanas já salvas mantêm o valor da época.
-              </p>
-              <div className="grid grid-cols-[1fr_105px] items-center gap-3 border-t border-blue-500/20 pt-3">
-                <span className="font-medium text-zinc-200">Salário bruto semanal</span>
-                <span className="text-right font-semibold tabular-nums text-zinc-100">
-                  {formatNzd(weeklyBase.gross)}
-                </span>
-              </div>
-              <div className="grid grid-cols-[1fr_105px] items-center gap-3">
-                <span className="text-xs leading-tight text-zinc-300 sm:text-sm">
-                  Holiday Pay{" "}
-                  <span className="text-blue-300">
-                    (+8% = {formatNzd(weeklyBase.holidayPay)})
+
+              <div className="mt-4">
+                <div className="flex items-center justify-between rounded-lg bg-red-500/10 px-3 py-2.5">
+                  <span className="text-xs font-bold uppercase tracking-wide text-red-300">
+                    Gastos semanais totais
                   </span>
-                </span>
-                <div className="relative">
-                  <NumberInput
-                    value={Number((fixed.holiday_pay_rate * 100).toFixed(2))}
-                    onChange={(v) => saveFixedField("holiday_pay_rate", v / 100)}
-                    className={`${inputClass} pr-6`}
-                  />
-                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-zinc-400">
-                    %
+                  <span className="text-sm font-bold tabular-nums text-red-200">
+                    {formatNzd(weeklyExpenseSum)}
                   </span>
                 </div>
               </div>
-              <div className="grid grid-cols-[1fr_105px] items-center gap-3">
-                <span className="text-xs leading-tight text-zinc-300 sm:text-sm">
-                  Imposto{" "}
-                  <span className="text-blue-300">
-                    (-{(fixed.tax_rate * 100).toFixed(2)}% = {formatNzd(weeklyBase.tax)})
+            </div>
+
+            {/* SELECIONE O MÊS */}
+            <div className="flex flex-col justify-between rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/50 to-zinc-900/90 p-5 shadow-sm lg:col-span-4">
+              <div className="space-y-3">
+                <div className="mb-4 flex items-center justify-between gap-3 border-b border-teal-500/30 pb-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-teal-300">
+                    Selecione o Mês
                   </span>
-                </span>
-                <div className="relative">
-                  <NumberInput
-                    value={Number((fixed.tax_rate * 100).toFixed(2))}
-                    onChange={(v) => saveFixedField("tax_rate", v / 100)}
-                    className={`${inputClass} pr-6`}
-                  />
-                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-zinc-400">
-                    %
-                  </span>
+                  <select
+                    className="w-[130px] rounded-lg border border-teal-500/40 bg-zinc-950/80 px-3 py-1.5 text-center text-sm font-semibold text-zinc-100 focus:border-teal-400 focus:outline-none"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                  >
+                    {MONTHS.map((m) => (
+                      <option key={m} value={m}>{formatMonthLabel(m)}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between rounded-lg bg-teal-500/10 px-3 py-2 text-xs">
+                  <span className="text-teal-200/80">Semanas registradas</span>
+                  <div className="flex items-center gap-1.5">
+                    {Array.from({ length: calendarFridays }).map((_, idx) => (
+                      <span
+                        key={idx}
+                        className={`h-2 w-2 rounded-full transition-all duration-300 ${
+                          idx < currentEntry.weeks
+                            ? "scale-110 bg-teal-300 shadow-[0_0_8px_rgba(45,212,191,0.7)]"
+                            : "border border-teal-500/40 bg-zinc-950/60"
+                        }`}
+                      />
+                    ))}
+                    <span className="ml-1 font-semibold tabular-nums text-teal-100">
+                      {currentEntry.weeks}/{calendarFridays}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 rounded-lg border border-teal-500/20 bg-zinc-950/40 px-3 py-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-400">Líquido no mês</span>
+                    <span className="font-bold tabular-nums text-blue-400">
+                      {formatNzd(selectedRow?.net ?? 0)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-400">Gastos no mês</span>
+                    <span className="font-bold tabular-nums text-red-400">
+                      {formatNzd(selectedRow?.totalExpenses ?? 0)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-400">Economia no mês</span>
+                    <span className="font-bold tabular-nums text-emerald-400">
+                      {formatNzd(selectedRow?.savings ?? 0)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-2.5">
+                <p className="text-center text-[11px] leading-snug text-teal-200/70">
+                  Preencha os gastos da semana e toque em{" "}
+                  <strong className="font-semibold text-teal-200">Registrar</strong> para somar ao mês.
+                  Use <strong className="font-semibold text-teal-200">Avançar</strong> para trocar de mês.
+                </p>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    onClick={registerWeek}
+                    className="flex h-10 items-center justify-center rounded-xl border border-teal-400/60 bg-teal-500/20 px-3 text-xs font-semibold text-teal-50 shadow-sm transition hover:bg-teal-500/30"
+                  >
+                    Registrar Semana ({currentEntry.weeks + 1})
+                  </button>
+                  <button
+                    onClick={closeMonthAndAdvance}
+                    disabled={!nextMonth}
+                    className="flex h-10 items-center justify-center rounded-xl border border-zinc-700/80 bg-zinc-900/60 px-3 text-xs font-semibold text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Avançar →
+                  </button>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between rounded-lg bg-blue-500/10 px-3 py-2.5">
-            <span className="text-xs font-bold uppercase tracking-wide text-blue-300">
-              Salário semanal líquido
-            </span>
-            <span className="text-sm font-bold tabular-nums text-blue-200">
-              {formatNzd(weeklyBase.net)}
-            </span>
-          </div>
-        </div>
-
-        {/* GASTOS SEMANAIS */}
-        <div className="flex flex-col justify-between rounded-2xl border border-red-500/30 bg-gradient-to-b from-red-950/50 to-zinc-900/90 p-5 shadow-sm lg:col-span-4">
-          <div>
-            <div className="mb-4 border-b border-red-500/30 pb-2 text-center">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-red-300">
-                Gastos Semanais ({formatMonthLabel(selectedMonth)})
+          {/* ECONOMIA TOTAL */}
+          <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/50 to-zinc-900/90 p-5 shadow-sm">
+            <div className="mb-4 border-b border-emerald-500/30 pb-2 text-center sm:text-left">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                Economia Total
               </h2>
             </div>
-            <div className="space-y-3 text-sm">
-              {EXPENSE_FIELDS.map((f) => (
-                <div key={f.key} className="grid grid-cols-[1fr_105px] items-center gap-3">
-                  <span className="text-zinc-300">{f.label}</span>
+
+            <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-3">
+              <div className="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-zinc-950/40 px-4 py-3 text-sm">
+                <span className="text-zinc-300">Economia em Dólar Neozelandês</span>
+                <strong className="text-base font-bold tabular-nums text-emerald-200">
+                  {formatNzd(totalAccumulated)}
+                </strong>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-zinc-950/40 px-4 py-3 text-sm">
+                <span className="text-zinc-300">Cotação NZD → BRL</span>
+                <div className="w-[86px]">
                   <NumberInput
-                    value={Number(draft[f.key] || 0)}
-                    onChange={(v) => updateDraft(f.key, v)}
+                    value={fixed.exchange_rate}
+                    onChange={(v) => saveFixedField("exchange_rate", v)}
                     className={inputClass}
                   />
                 </div>
-              ))}
-            </div>
-          </div>
+              </div>
 
-          <div className="mt-4">
-            <div className="flex items-center justify-between rounded-lg bg-red-500/10 px-3 py-2.5">
-              <span className="text-xs font-bold uppercase tracking-wide text-red-300">
-                Gastos semanais totais
-              </span>
-              <span className="text-sm font-bold tabular-nums text-red-200">
-                {formatNzd(weeklyExpenseSum)}
-              </span>
+              <div className="flex items-center justify-between rounded-xl bg-emerald-500/10 px-4 py-3">
+                <span className="text-xs font-bold uppercase tracking-wide text-emerald-300">
+                  Economia em Reais
+                </span>
+                <span className="text-base font-bold tabular-nums text-emerald-200">
+                  {brl.format(totalAccumulated * fixed.exchange_rate)}
+                </span>
+              </div>
             </div>
-          </div>
-        </div>
+          </section>
 
-        {/* SELECIONE O MÊS */}
-        <div className="flex flex-col justify-between rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/50 to-zinc-900/90 p-5 shadow-sm lg:col-span-4">
-          <div className="space-y-3">
-            <div className="mb-4 flex items-center justify-between gap-3 border-b border-teal-500/30 pb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-teal-300">
-                Selecione o Mês
-              </span>
-              <select
-                className="w-[130px] rounded-lg border border-teal-500/40 bg-zinc-950/80 px-3 py-1.5 text-center text-sm font-semibold text-zinc-100 focus:border-teal-400 focus:outline-none"
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-              >
-                {MONTHS.map((m) => (
-                  <option key={m} value={m}>{formatMonthLabel(m)}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-center justify-between rounded-lg bg-teal-500/10 px-3 py-2 text-xs">
-              <span className="text-teal-200/80">Semanas registradas</span>
-              <div className="flex items-center gap-1.5">
-                {Array.from({ length: calendarFridays }).map((_, idx) => (
-                  <span
-                    key={idx}
-                    className={`h-2 w-2 rounded-full transition-all duration-300 ${
-                      idx < currentEntry.weeks
-                        ? "scale-110 bg-teal-300 shadow-[0_0_8px_rgba(45,212,191,0.7)]"
-                        : "border border-teal-500/40 bg-zinc-950/60"
-                    }`}
+          {/* GRÁFICO */}
+          <section id="grafico-whv" className="scroll-mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5 shadow-sm">
+            <h2 className="mb-4 text-lg font-bold text-zinc-100">FINANCEIRO WHV</h2>
+            <div className="h-80 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fontSize: 11, fill: "#a1a1aa" }}
+                    interval="preserveStartEnd"
                   />
-                ))}
-                <span className="ml-1 font-semibold tabular-nums text-teal-100">
-                  {currentEntry.weeks}/{calendarFridays}
-                </span>
-              </div>
+                  <YAxis tickFormatter={(v) => `$${Number(v).toFixed(0)}`} />
+                  <Tooltip
+                    content={<ChartTooltip />}
+                    cursor={{ fill: "rgba(255, 255, 255, 0.05)" }}
+                    wrapperStyle={{ outline: "none", zIndex: 50 }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
+                  <Bar dataKey="Sal. Líquido" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Total Gastos" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Economias" fill="#16a34a" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
+          </section>
 
-            <div className="space-y-1.5 rounded-lg border border-teal-500/20 bg-zinc-950/40 px-3 py-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-zinc-400">Líquido no mês</span>
-                <span className="font-bold tabular-nums text-blue-400">
-                  {formatNzd(selectedRow?.net ?? 0)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-zinc-400">Gastos no mês</span>
-                <span className="font-bold tabular-nums text-red-400">
-                  {formatNzd(selectedRow?.totalExpenses ?? 0)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-zinc-400">Economia no mês</span>
-                <span className="font-bold tabular-nums text-emerald-400">
-                  {formatNzd(selectedRow?.savings ?? 0)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 space-y-2.5">
-            <p className="text-center text-[11px] leading-snug text-teal-200/70">
-              Preencha os gastos da semana e toque em{" "}
-              <strong className="font-semibold text-teal-200">Registrar</strong> para somar ao mês.
-              Use <strong className="font-semibold text-teal-200">Avançar</strong> para trocar de mês.
-            </p>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                onClick={registerWeek}
-                className="flex h-10 items-center justify-center rounded-xl border border-teal-400/60 bg-teal-500/20 px-3 text-xs font-semibold text-teal-50 shadow-sm transition hover:bg-teal-500/30"
-              >
-                Registrar Semana ({currentEntry.weeks + 1})
-              </button>
-              <button
-                onClick={closeMonthAndAdvance}
-                disabled={!nextMonth}
-                className="flex h-10 items-center justify-center rounded-xl border border-zinc-700/80 bg-zinc-900/60 px-3 text-xs font-semibold text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Avançar →
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ECONOMIA TOTAL */}
-      <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/50 to-zinc-900/90 p-5 shadow-sm">
-        <div className="mb-4 border-b border-emerald-500/30 pb-2 text-center sm:text-left">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
-            Economia Total
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-3">
-          <div className="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-zinc-950/40 px-4 py-3 text-sm">
-            <span className="text-zinc-300">Economia em Dólar Neozelandês</span>
-            <strong className="text-base font-bold tabular-nums text-emerald-200">
-              {formatNzd(totalAccumulated)}
-            </strong>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-zinc-950/40 px-4 py-3 text-sm">
-            <span className="text-zinc-300">Cotação NZD → BRL</span>
-            <div className="w-[86px]">
-              <NumberInput
-                value={fixed.exchange_rate}
-                onChange={(v) => saveFixedField("exchange_rate", v)}
-                className={inputClass}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between rounded-xl bg-emerald-500/10 px-4 py-3">
-            <span className="text-xs font-bold uppercase tracking-wide text-emerald-300">
-              Economia em Reais
-            </span>
-            <span className="text-base font-bold tabular-nums text-emerald-200">
-              {brl.format(totalAccumulated * fixed.exchange_rate)}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* GRÁFICO */}
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5 shadow-sm">
-        <h2 className="mb-4 text-lg font-bold text-zinc-100">FINANCEIRO WHV</h2>
-        <div className="h-80 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-              <XAxis
-                dataKey="name"
-                tick={{ fontSize: 11, fill: "#a1a1aa" }}
-                interval="preserveStartEnd"
-              />
-              <YAxis tickFormatter={(v) => `$${Number(v).toFixed(0)}`} />
-              <Tooltip
-                content={<ChartTooltip />}
-                cursor={{ fill: "rgba(255, 255, 255, 0.05)" }}
-                wrapperStyle={{ outline: "none", zIndex: 50 }}
-              />
-              <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
-              <Bar dataKey="Sal. Líquido" fill="#2563eb" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="Total Gastos" fill="#dc2626" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="Economias" fill="#16a34a" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
-
-      {/* TABELA */}
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/90 p-4 shadow-sm">
-        <h2 className="mb-3 text-base font-semibold text-zinc-100">Resumo Mensal (SET/27 → SET/28)</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-[11px] xl:text-xs">
-            <thead>
-              <tr className="border-b border-zinc-700 bg-zinc-800/80 text-[10px] uppercase text-zinc-300">
-                <th className="px-1.5 py-2">Mês</th>
-                <th className="px-1.5 py-2">Sem.</th>
-                <th className="px-1.5 py-2">Bruto</th>
-                <th className="px-1.5 py-2">Hol. Pay</th>
-                <th className="px-1.5 py-2">Impostos</th>
-                <th className="px-1.5 py-2">Líquido</th>
-                <th className="px-1.5 py-2">Comb.</th>
-                <th className="px-1.5 py-2">Camp.</th>
-                <th className="px-1.5 py-2">Alim.</th>
-                <th className="px-1.5 py-2">Internet</th>
-                <th className="px-1.5 py-2">Lazer</th>
-                <th className="px-1.5 py-2">Imprev.</th>
-                <th className="px-1.5 py-2">Total Gastos</th>
-                <th className="px-1.5 py-2">Economias</th>
-                <th className="px-1.5 py-2">Acum.</th>
-                <th className="px-1.5 py-2 text-right">Ação</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => {
-                const isSelected = selectedMonth === r.month;
-                return (
-                  <tr
-                    key={r.month}
-                    onClick={() => setSelectedMonth(r.month)}
-                    className={`cursor-pointer border-b border-zinc-800 transition hover:bg-zinc-800/50 ${
-                      isSelected ? "bg-teal-950/50" : ""
-                    }`}
-                  >
-                    <td className="px-1.5 py-2 font-semibold text-zinc-100">{r.label}</td>
-                    <td className="px-1.5 py-2 font-medium text-zinc-100">{r.weeks}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.gross)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.holidayPay)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.tax)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap font-medium text-zinc-100">{formatNzd(r.net)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.fuel)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.camping)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.food)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.internet)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.leisure)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.contingencies)}</td>
-                    <td className="px-1.5 py-2 whitespace-nowrap font-medium text-red-400">
-                      {formatNzd(r.totalExpenses)}
-                    </td>
-                    <td
-                      className={`px-1.5 py-2 whitespace-nowrap font-bold ${
-                        r.savings < 0 ? "text-red-400" : "text-emerald-400"
-                      }`}
-                    >
-                      {formatNzd(r.savings)}
-                    </td>
-                    <td className="px-1.5 py-2 whitespace-nowrap text-zinc-400">
-                      {formatNzd(r.accumulated)}
-                    </td>
-                    <td className="px-1.5 py-2 text-right">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleteTargetMonth(r.month);
-                        }}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-700/70 bg-zinc-900/60 text-zinc-500 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
-                        title={`Apagar ${r.label}`}
-                        aria-label={`Apagar ${r.label}`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </td>
+          {/* TABELA */}
+          <section id="tabela-mensal" className="scroll-mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-4 shadow-sm">
+            <h2 className="mb-3 text-base font-semibold text-zinc-100">Resumo Mensal (SET/27 → SET/28)</h2>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[11px] xl:text-xs">
+                <thead>
+                  <tr className="border-b border-zinc-700 bg-zinc-800/80 text-[10px] uppercase text-zinc-300">
+                    <th className="px-1.5 py-2">Mês</th>
+                    <th className="px-1.5 py-2">Sem.</th>
+                    <th className="px-1.5 py-2">Bruto</th>
+                    <th className="px-1.5 py-2">Hol. Pay</th>
+                    <th className="px-1.5 py-2">Impostos</th>
+                    <th className="px-1.5 py-2">Líquido</th>
+                    <th className="px-1.5 py-2">Comb.</th>
+                    <th className="px-1.5 py-2">Camp.</th>
+                    <th className="px-1.5 py-2">Alim.</th>
+                    <th className="px-1.5 py-2">Internet</th>
+                    <th className="px-1.5 py-2">Lazer</th>
+                    <th className="px-1.5 py-2">Imprev.</th>
+                    <th className="px-1.5 py-2">Total Gastos</th>
+                    <th className="px-1.5 py-2">Economias</th>
+                    <th className="px-1.5 py-2">Acum.</th>
+                    <th className="px-1.5 py-2 text-right">Ação</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                </thead>
+                <tbody>
+                  {rows.map((r) => {
+                    const isSelected = selectedMonth === r.month;
+                    return (
+                      <tr
+                        key={r.month}
+                        onClick={() => setSelectedMonth(r.month)}
+                        className={`cursor-pointer border-b border-zinc-800 transition hover:bg-zinc-800/50 ${
+                          isSelected ? "bg-teal-950/50" : ""
+                        }`}
+                      >
+                        <td className="px-1.5 py-2 font-semibold text-zinc-100">{r.label}</td>
+                        <td className="px-1.5 py-2 font-medium text-zinc-100">{r.weeks}</td>
+                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.gross)}</td>
+                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.holidayPay)}</td>
+                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.tax)}</td>
+                        <td className="px-1.5 py-2 whitespace-nowrap font-medium text-zinc-100">{formatNzd(r.net)}</td>
+                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.fuel)}</td>
+                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.camping)}</td>
+                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.food)}</td>
+                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.internet)}</td>
+                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.leisure)}</td>
+                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-300">{formatNzd(r.contingencies)}</td>
+                        <td className="px-1.5 py-2 whitespace-nowrap font-medium text-red-400">
+                          {formatNzd(r.totalExpenses)}
+                        </td>
+                        <td
+                          className={`px-1.5 py-2 whitespace-nowrap font-bold ${
+                            r.savings < 0 ? "text-red-400" : "text-emerald-400"
+                          }`}
+                        >
+                          {formatNzd(r.savings)}
+                        </td>
+                        <td className="px-1.5 py-2 whitespace-nowrap text-zinc-400">
+                          {formatNzd(r.accumulated)}
+                        </td>
+                        <td className="px-1.5 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteTargetMonth(r.month);
+                            }}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-700/70 bg-zinc-900/60 text-zinc-500 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                            title={`Apagar ${r.label}`}
+                            aria-label={`Apagar ${r.label}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
+
+      {/* TOOLBAR INFERIOR */}
+      <BottomToolbar
+        activeView={view}
+        onSelectDashboard={() => setView("dashboard")}
+        onSelectLogger={() => setView("logger")}
+        onScrollTo={handleScrollTo}
+        pendingCount={pendingQuickCount}
+        isAdmin={isAdmin}
+      />
     </div>
   );
 }
