@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   computeWeeklyBase, formatMonthLabel, MONTHS, paydaysInMonth,
@@ -62,7 +61,7 @@ const formatNzd = (value: number) => `$${numberBR.format(Number(value) || 0)}`;
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 const inputClass =
-  "w-full rounded-lg border border-zinc-700/80 bg-zinc-950/70 px-3 py-1.5 text-right text-sm font-medium tabular-nums text-zinc-100 shadow-inner transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
+  "w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-right text-sm font-medium tabular-nums text-zinc-900 shadow-inner transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100";
 
 function parseNumber(str: string): number {
   const cleaned = str.replace(",", ".").replace(/[^0-9.-]/g, "");
@@ -705,64 +704,62 @@ export default function BudgetDashboard({
     );
   }
 
-  if (loading) return <p className="p-6 text-sm text-zinc-500">Carregando orçamento...</p>;
+  if (loading) return <p className="p-6 text-sm text-zinc-500 dark:text-zinc-500">Carregando orçamento...</p>;
 
   const totalAccumulated = rows.at(-1)?.accumulated ?? 0;
 
   return (
     <div className="space-y-6 pb-28">
-      {/* TOAST */}
       {savingMsg && (
         <div
           role="status"
           className={`fixed bottom-24 right-4 z-50 max-w-[calc(100vw-2rem)] rounded-xl border px-4 py-2.5 text-xs font-medium shadow-2xl backdrop-blur-md ${
             savingMsg.isError
-              ? "border-red-500/40 bg-red-950/90 text-red-200"
-              : "border-emerald-500/40 bg-emerald-950/90 text-emerald-200"
+              ? "border-red-500/40 bg-red-100 text-red-700 dark:bg-red-950/90 dark:text-red-200"
+              : "border-emerald-500/40 bg-emerald-100 text-emerald-700 dark:bg-emerald-950/90 dark:text-emerald-200"
           }`}
         >
           {savingMsg.text}
         </div>
       )}
 
-      {/* MODAIS */}
       {showCloseModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm dark:bg-black/70">
+          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                   Fechamento de mês
                 </span>
-                <h3 className="mt-2 text-lg font-bold text-zinc-100">
+                <h3 className="mt-2 text-lg font-bold text-zinc-900 dark:text-zinc-100">
                   Encerrar {formatMonthLabel(selectedMonth)}?
                 </h3>
               </div>
               <button
                 onClick={() => setShowCloseModal(false)}
-                className="rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-lg p-1 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                 aria-label="Fechar"
               >
                 ✕
               </button>
             </div>
 
-            <p className="mt-3 text-sm leading-relaxed text-zinc-300">
-              Você já registrou <strong className="text-zinc-100">{currentEntry.weeks} semanas</strong> em{" "}
+            <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
+              Você já registrou <strong className="text-zinc-900 dark:text-zinc-100">{currentEntry.weeks} semanas</strong> em{" "}
               {formatMonthLabel(selectedMonth)} (o calendário tem{" "}
-              <strong className="text-zinc-100">{calendarFridays} sextas-feiras</strong>).
+              <strong className="text-zinc-900 dark:text-zinc-100">{calendarFridays} sextas-feiras</strong>).
             </p>
 
             <div className="mt-6 grid grid-cols-2 gap-2.5">
               <button
                 onClick={() => setShowCloseModal(false)}
-                className="flex h-10 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-950/60 px-3 text-xs font-semibold text-teal-200 transition hover:bg-teal-900/60"
+                className="flex h-10 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-50 px-3 text-xs font-semibold text-teal-700 transition hover:bg-teal-100 dark:bg-teal-950/60 dark:text-teal-200 dark:hover:bg-teal-900/60"
               >
                 Continuar no mês
               </button>
               <button
                 onClick={closeMonthAndAdvance}
-                className="flex h-10 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-950/60 px-3 text-xs font-semibold text-teal-200 shadow-sm transition hover:bg-teal-900/60"
+                className="flex h-10 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-500 dark:border-teal-500/40 dark:bg-teal-950/60 dark:text-teal-200 dark:hover:bg-teal-900/60"
               >
                 {nextMonth ? `Ir para ${formatMonthLabel(nextMonth)}` : "Concluir"}
               </button>
@@ -772,36 +769,36 @@ export default function BudgetDashboard({
       )}
 
       {deleteTargetMonth && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-red-500/40 bg-zinc-900 p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm dark:bg-black/70">
+          <div className="w-full max-w-md rounded-2xl border border-red-500/40 bg-white p-6 shadow-2xl dark:bg-zinc-900">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <span className="inline-flex items-center rounded-full bg-red-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-red-300">
+                <span className="inline-flex items-center rounded-full bg-red-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-red-700 dark:text-red-300">
                   Apagar mês
                 </span>
-                <h3 className="mt-2 text-lg font-bold text-zinc-100">
+                <h3 className="mt-2 text-lg font-bold text-zinc-900 dark:text-zinc-100">
                   Zerar {formatMonthLabel(deleteTargetMonth)}?
                 </h3>
               </div>
               <button
                 onClick={() => setDeleteTargetMonth(null)}
-                className="rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-lg p-1 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                 aria-label="Fechar"
               >
                 ✕
               </button>
             </div>
 
-            <p className="mt-3 text-sm leading-relaxed text-zinc-300">
+            <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
               Tem certeza que deseja apagar todas as semanas e gastos registrados em{" "}
-              <strong className="text-zinc-100">{formatMonthLabel(deleteTargetMonth)}</strong>?
+              <strong className="text-zinc-900 dark:text-zinc-100">{formatMonthLabel(deleteTargetMonth)}</strong>?
               Essa ação não pode ser desfeita.
             </p>
 
             <div className="mt-6 grid grid-cols-2 gap-2.5">
               <button
                 onClick={() => setDeleteTargetMonth(null)}
-                className="flex h-10 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-700"
+                className="flex h-10 items-center justify-center rounded-xl border border-zinc-300 bg-zinc-100 px-3 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
               >
                 Cancelar
               </button>
@@ -816,7 +813,6 @@ export default function BudgetDashboard({
         </div>
       )}
 
-      {/* VIEWS */}
       {view === "logger" && (
         <QuickExpenseLogger
           userId={userId}
@@ -854,16 +850,16 @@ export default function BudgetDashboard({
             className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12"
           >
             {/* GANHOS SEMANAIS */}
-            <div className="flex flex-col justify-between rounded-2xl border border-blue-500/30 bg-gradient-to-b from-blue-950/50 to-zinc-900/90 p-5 shadow-sm lg:col-span-4">
+            <div className="flex flex-col justify-between rounded-2xl border border-blue-500/30 bg-gradient-to-b from-blue-50 to-white p-5 shadow-sm dark:border-blue-500/30 dark:from-blue-950/50 dark:to-zinc-900/90 lg:col-span-4">
               <div>
                 <div className="mb-4 border-b border-blue-500/30 pb-2 text-center">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-blue-300">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
                     Ganhos Semanais
                   </h2>
                 </div>
                 <div className="space-y-3 text-sm">
                   <div className="grid grid-cols-[1fr_105px] items-center gap-3">
-                    <span className="text-zinc-300">Salário por hora</span>
+                    <span className="text-zinc-600 dark:text-zinc-300">Salário por hora</span>
                     <NumberInput
                       value={fixed.hourly_rate}
                       onChange={(v) => saveFixedField("hourly_rate", v)}
@@ -871,7 +867,7 @@ export default function BudgetDashboard({
                     />
                   </div>
                   <div className="grid grid-cols-[1fr_105px] items-center gap-3">
-                    <span className="text-zinc-300">Horas por semana</span>
+                    <span className="text-zinc-600 dark:text-zinc-300">Horas por semana</span>
                     <NumberInput
                       value={fixed.hours_per_week}
                       onChange={(v) => saveFixedField("hours_per_week", v)}
@@ -879,19 +875,19 @@ export default function BudgetDashboard({
                       className={inputClass}
                     />
                   </div>
-                  <p className="text-[10px] leading-snug text-blue-300/80">
+                  <p className="text-[10px] leading-snug text-blue-700/80 dark:text-blue-300/80">
                     As horas por semana valem para a próxima semana registrada. Semanas já salvas mantêm o valor da época.
                   </p>
                   <div className="grid grid-cols-[1fr_105px] items-center gap-3 border-t border-blue-500/20 pt-3">
-                    <span className="font-medium text-zinc-200">Salário bruto semanal</span>
-                    <span className="text-right font-semibold tabular-nums text-zinc-100">
+                    <span className="font-medium text-zinc-700 dark:text-zinc-200">Salário bruto semanal</span>
+                    <span className="text-right font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
                       {formatNzd(weeklyBase.gross)}
                     </span>
                   </div>
                   <div className="grid grid-cols-[1fr_105px] items-center gap-3">
-                    <span className="text-xs leading-tight text-zinc-300 sm:text-sm">
+                    <span className="text-xs leading-tight text-zinc-600 dark:text-zinc-300 sm:text-sm">
                       Holiday Pay{" "}
-                      <span className="text-blue-300">
+                      <span className="text-blue-700 dark:text-blue-300">
                         (+8% = {formatNzd(weeklyBase.holidayPay)})
                       </span>
                     </span>
@@ -901,15 +897,15 @@ export default function BudgetDashboard({
                         onChange={(v) => saveFixedField("holiday_pay_rate", v / 100)}
                         className={`${inputClass} pr-6`}
                       />
-                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-zinc-400">
+                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                         %
                       </span>
                     </div>
                   </div>
                   <div className="grid grid-cols-[1fr_105px] items-center gap-3">
-                    <span className="text-xs leading-tight text-zinc-300 sm:text-sm">
+                    <span className="text-xs leading-tight text-zinc-600 dark:text-zinc-300 sm:text-sm">
                       Imposto{" "}
-                      <span className="text-blue-300">
+                      <span className="text-blue-700 dark:text-blue-300">
                         (-{(fixed.tax_rate * 100).toFixed(2)}% = {formatNzd(weeklyBase.tax)})
                       </span>
                     </span>
@@ -919,7 +915,7 @@ export default function BudgetDashboard({
                         onChange={(v) => saveFixedField("tax_rate", v / 100)}
                         className={`${inputClass} pr-6`}
                       />
-                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-zinc-400">
+                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                         %
                       </span>
                     </div>
@@ -928,27 +924,27 @@ export default function BudgetDashboard({
               </div>
 
               <div className="mt-4 flex items-center justify-between rounded-lg bg-blue-500/10 px-3 py-2.5">
-                <span className="text-xs font-bold uppercase tracking-wide text-blue-300">
+                <span className="text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">
                   Salário semanal líquido
                 </span>
-                <span className="text-sm font-bold tabular-nums text-blue-200">
+                <span className="text-sm font-bold tabular-nums text-blue-800 dark:text-blue-200">
                   {formatNzd(weeklyBase.net)}
                 </span>
               </div>
             </div>
 
             {/* GASTOS SEMANAIS */}
-            <div className="flex flex-col justify-between rounded-2xl border border-red-500/30 bg-gradient-to-b from-red-950/50 to-zinc-900/90 p-5 shadow-sm lg:col-span-4">
+            <div className="flex flex-col justify-between rounded-2xl border border-red-500/30 bg-gradient-to-b from-red-50 to-white p-5 shadow-sm dark:border-red-500/30 dark:from-red-950/50 dark:to-zinc-900/90 lg:col-span-4">
               <div>
                 <div className="mb-4 border-b border-red-500/30 pb-2 text-center">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-red-300">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-red-700 dark:text-red-300">
                     Gastos Semanais ({formatMonthLabel(selectedMonth)})
                   </h2>
                 </div>
                 <div className="space-y-3 text-sm">
                   {EXPENSE_FIELDS.map((f) => (
                     <div key={f.key} className="grid grid-cols-[1fr_105px] items-center gap-3">
-                      <span className="text-zinc-300">{f.label}</span>
+                      <span className="text-zinc-600 dark:text-zinc-300">{f.label}</span>
                       <NumberInput
                         value={Number(draft[f.key] || 0)}
                         onChange={(v) => updateDraft(f.key, v)}
@@ -961,10 +957,10 @@ export default function BudgetDashboard({
 
               <div className="mt-4">
                 <div className="flex items-center justify-between rounded-lg bg-red-500/10 px-3 py-2.5">
-                  <span className="text-xs font-bold uppercase tracking-wide text-red-300">
+                  <span className="text-xs font-bold uppercase tracking-wide text-red-700 dark:text-red-300">
                     Gastos semanais totais
                   </span>
-                  <span className="text-sm font-bold tabular-nums text-red-200">
+                  <span className="text-sm font-bold tabular-nums text-red-800 dark:text-red-200">
                     {formatNzd(weeklyExpenseSum)}
                   </span>
                 </div>
@@ -972,14 +968,14 @@ export default function BudgetDashboard({
             </div>
 
             {/* SELECIONE O MÊS */}
-            <div className="flex flex-col justify-between rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/50 to-zinc-900/90 p-5 shadow-sm lg:col-span-4">
+            <div className="flex flex-col justify-between rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-50 to-white p-5 shadow-sm dark:border-teal-500/30 dark:from-teal-950/50 dark:to-zinc-900/90 lg:col-span-4">
               <div className="space-y-3">
                 <div className="mb-4 flex items-center justify-between gap-3 border-b border-teal-500/30 pb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-teal-300">
+                  <span className="text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
                     Selecione o Mês
                   </span>
                   <select
-                    className="w-[130px] rounded-lg border border-teal-500/40 bg-zinc-950/80 px-3 py-1.5 text-center text-sm font-semibold text-zinc-100 focus:border-teal-400 focus:outline-none"
+                    className="w-[130px] rounded-lg border border-teal-500/40 bg-white px-3 py-1.5 text-center text-sm font-semibold text-zinc-900 focus:border-teal-500 focus:outline-none dark:bg-zinc-950/80 dark:text-zinc-100"
                     value={selectedMonth}
                     onChange={(e) => setSelectedMonth(e.target.value)}
                   >
@@ -990,40 +986,40 @@ export default function BudgetDashboard({
                 </div>
 
                 <div className="flex items-center justify-between rounded-lg bg-teal-500/10 px-3 py-2 text-xs">
-                  <span className="text-teal-200/80">Semanas registradas</span>
+                  <span className="text-teal-800/80 dark:text-teal-200/80">Semanas registradas</span>
                   <div className="flex items-center gap-1.5">
                     {Array.from({ length: calendarFridays }).map((_, idx) => (
                       <span
                         key={idx}
                         className={`h-2 w-2 rounded-full transition-all duration-300 ${
                           idx < currentEntry.weeks
-                            ? "scale-110 bg-teal-300 shadow-[0_0_8px_rgba(45,212,191,0.7)]"
-                            : "border border-teal-500/40 bg-zinc-950/60"
+                            ? "scale-110 bg-teal-500 shadow-[0_0_8px_rgba(20,184,166,0.5)] dark:bg-teal-300"
+                            : "border border-teal-500/40 bg-white dark:bg-zinc-950/60"
                         }`}
                       />
                     ))}
-                    <span className="ml-1 font-semibold tabular-nums text-teal-100">
+                    <span className="ml-1 font-semibold tabular-nums text-teal-900 dark:text-teal-100">
                       {currentEntry.weeks}/{calendarFridays}
                     </span>
                   </div>
                 </div>
 
-                <div className="space-y-1.5 rounded-lg border border-teal-500/20 bg-zinc-950/40 px-3 py-2 text-xs">
+                <div className="space-y-1.5 rounded-lg border border-teal-500/20 bg-white/70 px-3 py-2 text-xs dark:bg-zinc-950/40">
                   <div className="flex items-center justify-between">
-                    <span className="text-zinc-400">Líquido no mês</span>
-                    <span className="font-bold tabular-nums text-blue-400">
+                    <span className="text-zinc-500 dark:text-zinc-400">Líquido no mês</span>
+                    <span className="font-bold tabular-nums text-blue-600 dark:text-blue-400">
                       {formatNzd(selectedRow?.net ?? 0)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-zinc-400">Gastos no mês</span>
-                    <span className="font-bold tabular-nums text-red-400">
+                    <span className="text-zinc-500 dark:text-zinc-400">Gastos no mês</span>
+                    <span className="font-bold tabular-nums text-red-600 dark:text-red-400">
                       {formatNzd(selectedRow?.totalExpenses ?? 0)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-zinc-400">Economia no mês</span>
-                    <span className="font-bold tabular-nums text-emerald-400">
+                    <span className="text-zinc-500 dark:text-zinc-400">Economia no mês</span>
+                    <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                       {formatNzd(selectedRow?.savings ?? 0)}
                     </span>
                   </div>
@@ -1031,23 +1027,23 @@ export default function BudgetDashboard({
               </div>
 
               <div className="mt-4 space-y-2.5">
-                <p className="text-center text-[11px] leading-snug text-teal-200/70">
+                <p className="text-center text-[11px] leading-snug text-teal-800/70 dark:text-teal-200/70">
                   Preencha os gastos da semana e toque em{" "}
-                  <strong className="font-semibold text-teal-200">Registrar</strong> para somar ao mês.
-                  Use <strong className="font-semibold text-teal-200">Avançar</strong> para trocar de mês.
+                  <strong className="font-semibold text-teal-800 dark:text-teal-200">Registrar</strong> para somar ao mês.
+                  Use <strong className="font-semibold text-teal-800 dark:text-teal-200">Avançar</strong> para trocar de mês.
                 </p>
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     onClick={registerWeek}
-                    className="flex h-10 items-center justify-center rounded-xl border border-teal-400/60 bg-teal-500/20 px-3 text-xs font-semibold text-teal-50 shadow-sm transition hover:bg-teal-500/30"
+                    className="flex h-10 items-center justify-center rounded-xl border border-teal-500/50 bg-teal-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-500 dark:border-teal-400/60 dark:bg-teal-500/20 dark:text-teal-50 dark:hover:bg-teal-500/30"
                   >
                     Registrar Semana ({currentEntry.weeks + 1})
                   </button>
                   <button
                     onClick={closeMonthAndAdvance}
                     disabled={!nextMonth}
-                    className="flex h-10 items-center justify-center rounded-xl border border-zinc-700/80 bg-zinc-900/60 px-3 text-xs font-semibold text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex h-10 items-center justify-center rounded-xl border border-zinc-300 bg-zinc-100 px-3 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700/80 dark:bg-zinc-900/60 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                   >
                     Avançar →
                   </button>
@@ -1057,23 +1053,23 @@ export default function BudgetDashboard({
           </div>
 
           {/* ECONOMIA TOTAL */}
-          <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/50 to-zinc-900/90 p-5 shadow-sm">
+          <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-50 to-white p-5 shadow-sm dark:border-emerald-500/30 dark:from-emerald-950/50 dark:to-zinc-900/90">
             <div className="mb-4 border-b border-emerald-500/30 pb-2 text-center sm:text-left">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                 Economia Total
               </h2>
             </div>
 
             <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-3">
-              <div className="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-zinc-950/40 px-4 py-3 text-sm">
-                <span className="text-zinc-300">Economia em Dólar Neozelandês</span>
-                <strong className="text-base font-bold tabular-nums text-emerald-200">
+              <div className="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-white/70 px-4 py-3 text-sm dark:bg-zinc-950/40">
+                <span className="text-zinc-600 dark:text-zinc-300">Economia em Dólar Neozelandês</span>
+                <strong className="text-base font-bold tabular-nums text-emerald-700 dark:text-emerald-200">
                   {formatNzd(totalAccumulated)}
                 </strong>
               </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-zinc-950/40 px-4 py-3 text-sm">
-                <span className="text-zinc-300">Cotação NZD → BRL</span>
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-white/70 px-4 py-3 text-sm dark:bg-zinc-950/40">
+                <span className="text-zinc-600 dark:text-zinc-300">Cotação NZD → BRL</span>
                 <div className="w-[86px]">
                   <NumberInput
                     value={fixed.exchange_rate}
@@ -1084,10 +1080,10 @@ export default function BudgetDashboard({
               </div>
 
               <div className="flex items-center justify-between rounded-xl bg-emerald-500/10 px-4 py-3">
-                <span className="text-xs font-bold uppercase tracking-wide text-emerald-300">
+                <span className="text-xs font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
                   Economia em Reais
                 </span>
-                <span className="text-base font-bold tabular-nums text-emerald-200">
+                <span className="text-base font-bold tabular-nums text-emerald-800 dark:text-emerald-200">
                   {brl.format(totalAccumulated * fixed.exchange_rate)}
                 </span>
               </div>
@@ -1096,7 +1092,6 @@ export default function BudgetDashboard({
         </>
       )}
 
-      {/* TOOLBAR INFERIOR */}
       <BottomToolbar
         activeView={view}
         onSelectView={setView}
