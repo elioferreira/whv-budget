@@ -365,7 +365,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
 
   if (loading) return <p className="p-6 text-sm text-zinc-500">Carregando orçamento...</p>;
 
-  // Total acumulado de TODOS os meses do período (NZD e BRL)
   const totalAccumulated = rows.at(-1)?.accumulated ?? 0;
 
   return (
@@ -415,7 +414,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         </div>
       )}
 
-      {/* TOPO: 3 COLUNAS COM AS CORES DA PLANILHA */}
+      {/* TOPO: 3 COLUNAS */}
       <div
         ref={topRef}
         onKeyDown={handleTopKeyDown}
@@ -520,8 +519,46 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
           </div>
         </div>
 
-        {/* COLUNA 3: SELECIONE O MÊS (TEAL) EM CIMA + ECONOMIA TOTAL (VERDE) EMBAIXO */}
+        {/* COLUNA 3: ECONOMIA TOTAL (VERDE) EM CIMA + SELECIONE O MÊS (TEAL) EMBAIXO */}
         <div className="flex flex-col justify-between gap-5 lg:col-span-4">
+          {/* ECONOMIA TOTAL (SOMA DE TODOS OS MESES) */}
+          <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/50 to-zinc-900/90 p-5 shadow-sm">
+            <div className="mb-3 border-b border-emerald-500/30 pb-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                Economia Total
+              </h2>
+            </div>
+
+            <div className="space-y-2.5 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-300">Economia em Dólar Neozelandês</span>
+                <strong className="tabular-nums text-emerald-200">
+                  {nzd.format(totalAccumulated)}
+                </strong>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-zinc-300">Cotação NZD → BRL</span>
+                <div className="w-[86px]">
+                  <NumberInput
+                    value={fixed.exchange_rate}
+                    onChange={(v) => saveFixedField("exchange_rate", v)}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between rounded-lg bg-emerald-500/10 px-2.5 py-1.5">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-300">
+                  Economia em Reais
+                </span>
+                <span className="text-sm font-bold tabular-nums text-emerald-200">
+                  {brl.format(totalAccumulated * fixed.exchange_rate)}
+                </span>
+              </div>
+            </div>
+          </div>
+
           {/* SELECIONE O MÊS */}
           <div className="flex flex-1 flex-col justify-between rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/50 to-zinc-900/90 p-5 shadow-sm">
             <div className="space-y-3">
@@ -561,7 +598,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
                   disabled={!nextMonth}
                   className="flex h-10 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-950/60 px-3 text-xs font-semibold text-teal-200 transition hover:bg-teal-900/60 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Avançar mês 
+                  Avançar →
                 </button>
               </div>
 
@@ -581,44 +618,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
                     {savingMsg.text}
                   </span>
                 )}
-              </div>
-            </div>
-          </div>
-
-          {/* ECONOMIA TOTAL (SOMA DE TODOS OS MESES) */}
-          <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/50 to-zinc-900/90 p-5 shadow-sm">
-            <div className="mb-3 border-b border-emerald-500/30 pb-2">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
-                Economia Total
-              </h2>
-            </div>
-
-            <div className="space-y-2.5 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-zinc-300">Economia em Dólar Neozelandês</span>
-                <strong className="tabular-nums text-emerald-200">
-                  {nzd.format(totalAccumulated)}
-                </strong>
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-zinc-300">Cotação NZD → BRL</span>
-                <div className="w-[86px]">
-                  <NumberInput
-                    value={fixed.exchange_rate}
-                    onChange={(v) => saveFixedField("exchange_rate", v)}
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg bg-emerald-500/10 px-2.5 py-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-300">
-                  Economia em Reais
-                </span>
-                <span className="text-sm font-bold tabular-nums text-emerald-200">
-                  {brl.format(totalAccumulated * fixed.exchange_rate)}
-                </span>
               </div>
             </div>
           </div>
