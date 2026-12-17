@@ -21,19 +21,18 @@ const DEFAULT_FIXED: FixedData = {
 };
 
 const EXPENSE_FIELDS: {
-  key: keyof Omit<MonthEntry, "month" | "weeks">;
+  key: keyof Omit<MonthEntry, "month" | "weeks" | "acc_gross" | "acc_holiday_pay" | "acc_tax" | "acc_net">;
   label: string;
-  short: string;
 }[] = [
-  { key: "fuel", label: "Combustível", short: "Comb." },
-  { key: "camping", label: "Campings / Estacionamento", short: "Camp." },
-  { key: "food", label: "Alimentação", short: "Alim." },
-  { key: "internet", label: "Internet", short: "Internet" },
-  { key: "leisure", label: "Lazer / Passeios", short: "Lazer" },
-  { key: "contingencies", label: "Imprevistos", short: "Imprev." },
+  { key: "fuel", label: "Combustível" },
+  { key: "camping", label: "Campings / Estacionamento" },
+  { key: "food", label: "Alimentação" },
+  { key: "internet", label: "Internet" },
+  { key: "leisure", label: "Lazer / Passeios" },
+  { key: "contingencies", label: "Imprevistos" },
 ];
 
-type ExpenseDraft = Record<keyof Omit<MonthEntry, "month" | "weeks">, number>;
+type ExpenseDraft = Record<"fuel" | "camping" | "food" | "internet" | "leisure" | "contingencies", number>;
 
 const EMPTY_DRAFT: ExpenseDraft = {
   fuel: 0,
@@ -174,6 +173,35 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
   const [showCloseModal, setShowCloseModal] = useState(false);
   const [deleteTargetMonth, setDeleteTargetMonth] = useState<string | null>(null);
 
+  // Carrega rascunho salvo (mantém os gastos da última semana)
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(`whv:draft:${userId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setDraft({
+          fuel: Number(parsed.fuel ?? 0),
+          camping: Number(parsed.camping ?? 0),
+          food: Number(parsed.food ?? 0),
+          internet: Number(parsed.internet ?? 0),
+          leisure: Number(parsed.leisure ?? 0),
+          contingencies: Number(parsed.contingencies ?? 0),
+        });
+      }
+    } catch {
+      // ignora se não conseguir ler
+    }
+  }, [userId]);
+
+  // Salva rascunho no localStorage conforme digita
+  useEffect(() => {
+    try {
+      localStorage.setItem(`whv:draft:${userId}`, JSON.stringify(draft));
+    } catch {
+      // ignora
+    }
+  }, [draft, userId]);
+
   useEffect(() => {
     async function load() {
       const [{ data: fixedRow }, { data: entriesRows }] = await Promise.all([
@@ -206,6 +234,13 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         map[r.month] = {
           month: r.month,
           weeks: Number(r.weeks ?? 0),
+          acc_gross: r.acc_gross !== null && r.acc_gross !== undefined ? Number(r.acc_gross) : undefined,
+          acc_holiday_pay:
+            r.acc_holiday_pay !== null && r.acc_holiday_pay !== undefined
+              ? Number(r.acc_holiday_pay)
+              : undefined,
+          acc_tax: r.acc_tax !== null && r.acc_tax !== undefined ? Number(r.acc_tax) : undefined,
+          acc_net: r.acc_net !== null && r.acc_net !== undefined ? Number(r.acc_net) : undefined,
           fuel: Number(r.fuel ?? 0),
           camping: Number(r.camping ?? 0),
           food: Number(r.food ?? 0),
@@ -219,10 +254,6 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
     }
     load();
   }, [userId]);
-
-  useEffect(() => {
-    setDraft(EMPTY_DRAFT);
-  }, [selectedMonth]);
 
   const rows = useMemo(() => computeRows(fixed, MONTHS, entries), [fixed, entries]);
   const weeklyBase = useMemo(() => computeWeeklyBase(fixed), [fixed]);
@@ -294,10 +325,24 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
   }
 
   async function persistEntry(entry: MonthEntry, msg: string) {
-    const { error } = await supabase.from("monthly_entries").upsert(
-      { ...entry, user_id: userId },
-      { onConflict: "user_id,month" }
-    );
+    const payload = {
+      month: entry.month,
+      weeks: entry.weeks,
+      acc_gross: entry.acc_gross ?? null,
+      acc_holiday_pay: entry.acc_holiday_pay ?? null,
+      acc_tax: entry.acc_tax ?? null,
+      acc_net: entry.acc_net ?? null,
+      fuel: entry.fuel,
+      camping: entry.camping,
+      food: entry.food,
+      internet: entry.internet,
+      leisure: entry.leisure,
+      contingencies: entry.contingencies,
+      user_id: userId,
+    };
+    const { error } = await supabase.from("monthly_entries").upsert(payload, {
+      onConflict: "user_id,month",
+    });
     if (error) {
       showMsg(`Erro ao salvar: ${error.message}`, true);
     } else {
@@ -308,9 +353,32 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
   async function registerWeek() {
     const nextWeeks = Number(currentEntry.weeks || 0) + 1;
 
+    // Se o mês já tinha semanas no formato antigo (sem acc_*), converte o acumulado anterior
+    const baseGross =
+      currentEntry.acc_gross !== undefined
+        ? currentEntry.acc_gross
+        : weeklyBase.gross * currentEntry.weeks;
+    const baseHoliday =
+      currentEntry.acc_holiday_pay !== undefined
+        ? currentEntry.acc_holiday_pay
+        : weeklyBase.holidayPay * currentEntry.weeks;
+    const baseTax =
+      currentEntry.acc_tax !== undefined
+        ? currentEntry.acc_tax
+        : weeklyBase.tax * currentEntry.weeks;
+    const baseNet =
+      currentEntry.acc_net !== undefined
+        ? currentEntry.acc_net
+        : weeklyBase.net * currentEntry.weeks;
+
+    // Acumula os ganhos desta semana com a carga horária atual, sem alterar as semanas passadas
     const updated: MonthEntry = {
       ...currentEntry,
       weeks: nextWeeks,
+      acc_gross: baseGross + weeklyBase.gross,
+      acc_holiday_pay: baseHoliday + weeklyBase.holidayPay,
+      acc_tax: baseTax + weeklyBase.tax,
+      acc_net: baseNet + weeklyBase.net,
       fuel: Number(currentEntry.fuel || 0) + Number(draft.fuel || 0),
       camping: Number(currentEntry.camping || 0) + Number(draft.camping || 0),
       food: Number(currentEntry.food || 0) + Number(draft.food || 0),
@@ -320,8 +388,8 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
     };
 
     setEntries((prev) => ({ ...prev, [selectedMonth]: updated }));
-    setDraft(EMPTY_DRAFT);
 
+    // NÃO limpa o draft: mantém os gastos da última semana
     await persistEntry(
       updated,
       `${formatMonthLabel(selectedMonth)}: semana ${nextWeeks} registrada`
@@ -346,6 +414,10 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
     const updated: MonthEntry = {
       month,
       weeks: 0,
+      acc_gross: undefined,
+      acc_holiday_pay: undefined,
+      acc_tax: undefined,
+      acc_net: undefined,
       fuel: 0,
       camping: 0,
       food: 0,
@@ -354,11 +426,15 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
       contingencies: 0,
     };
     setEntries((prev) => ({ ...prev, [month]: updated }));
-    if (month === selectedMonth) {
-      setDraft(EMPTY_DRAFT);
-    }
     const { error } = await supabase.from("monthly_entries").upsert(
-      { ...updated, user_id: userId },
+      {
+        ...updated,
+        acc_gross: null,
+        acc_holiday_pay: null,
+        acc_tax: null,
+        acc_net: null,
+        user_id: userId,
+      },
       { onConflict: "user_id,month" }
     );
     setDeleteTargetMonth(null);
@@ -651,23 +727,23 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
               </div>
             </div>
 
-            {/* Mini-resumo do mês selecionado */}
-            <div className="space-y-1.5 rounded-lg border border-teal-500/20 bg-zinc-950/40 px-3 py-2 text-[11px]">
+            {/* Mini-resumo do mês selecionado com cores fortes */}
+            <div className="space-y-1.5 rounded-lg border border-teal-500/20 bg-zinc-950/40 px-3 py-2 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-zinc-400">Líquido no mês</span>
-                <span className="font-semibold tabular-nums text-blue-300">
+                <span className="font-bold tabular-nums text-blue-400">
                   {formatNzd(selectedRow?.net ?? 0)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-zinc-400">Gastos no mês</span>
-                <span className="font-semibold tabular-nums text-red-300">
+                <span className="font-bold tabular-nums text-red-400">
                   {formatNzd(selectedRow?.totalExpenses ?? 0)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-zinc-400">Economia no mês</span>
-                <span className="font-semibold tabular-nums text-emerald-300">
+                <span className="font-bold tabular-nums text-emerald-400">
                   {formatNzd(selectedRow?.savings ?? 0)}
                 </span>
               </div>
@@ -700,7 +776,7 @@ export default function BudgetDashboard({ userId }: { userId: string }) {
         </div>
       </div>
 
-      {/* ECONOMIA TOTAL (SOMA DE TODOS OS MESES) */}
+      {/* ECONOMIA TOTAL */}
       <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/50 to-zinc-900/90 p-5 shadow-sm">
         <div className="mb-4 border-b border-emerald-500/30 pb-2 text-center sm:text-left">
           <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-300">

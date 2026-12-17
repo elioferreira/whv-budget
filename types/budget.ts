@@ -10,6 +10,10 @@ export type FixedData = {
 export type MonthEntry = {
   month: string;
   weeks: number;
+  acc_gross?: number;
+  acc_holiday_pay?: number;
+  acc_tax?: number;
+  acc_net?: number;
   fuel: number;
   camping: number;
   food: number;
