@@ -116,7 +116,6 @@ export default function ChartsAndSummary({
 
   return (
     <div className="space-y-6 pb-28">
-      {/* KPIs DO PERÍODO */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-blue-500/25 bg-blue-50 p-4 dark:bg-blue-950/30">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700/80 dark:text-blue-300/80">
@@ -138,21 +137,22 @@ export default function ChartsAndSummary({
 
         <div className="rounded-2xl border border-emerald-500/25 bg-emerald-50 p-4 dark:bg-emerald-950/30">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700/80 dark:text-emerald-300/80">
-            Economia acumulada
+            Economia acumulada (NZD)
           </p>
           <p className="mt-1 text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
             {formatNzd(totals.totalSavings)}
           </p>
           <p className="text-[11px] text-emerald-700/70 dark:text-emerald-200/70">
-            {brl.format(totals.totalSavings * exchangeRate)}
+            {brl.format(totals.totalSavings * exchangeRate)} estimado
           </p>
         </div>
       </div>
 
-      {/* GRÁFICO */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">FINANCEIRO WHV</h2>
+          <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
+            FINANCEIRO WHV
+          </h2>
 
           <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-950/70">
             <button
@@ -160,7 +160,7 @@ export default function ChartsAndSummary({
               onClick={() => setChartMode("bars")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                 chartMode === "bars"
-                  ? "bg-white text-teal-700 shadow-sm dark:bg-zinc-800 dark:text-teal-300"
+                  ? "bg-white text-sky-600 shadow-sm dark:bg-zinc-800 dark:text-sky-300"
                   : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
               }`}
             >
@@ -172,7 +172,7 @@ export default function ChartsAndSummary({
               onClick={() => setChartMode("area")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                 chartMode === "area"
-                  ? "bg-white text-teal-700 shadow-sm dark:bg-zinc-800 dark:text-teal-300"
+                  ? "bg-white text-sky-600 shadow-sm dark:bg-zinc-800 dark:text-sky-300"
                   : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
               }`}
             >
@@ -207,8 +207,8 @@ export default function ChartsAndSummary({
               <AreaChart data={areaData}>
                 <defs>
                   <linearGradient id="acumGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.45} />
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.45} />
+                    <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
@@ -225,7 +225,7 @@ export default function ChartsAndSummary({
                 <Area
                   type="monotone"
                   dataKey="Acumulado"
-                  stroke="#10b981"
+                  stroke="#0ea5e9"
                   strokeWidth={2.5}
                   fill="url(#acumGrad)"
                 />
@@ -235,18 +235,13 @@ export default function ChartsAndSummary({
         </div>
       </section>
 
-      {/* RESUMO MENSAL */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90 sm:p-5">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
             Resumo Mensal (SET/27 → SET/28)
           </h2>
-          <span className="text-[11px] text-zinc-500">
-            Toque em um mês para selecionar
-          </span>
         </div>
 
-        {/* MOBILE */}
         <div className="space-y-2.5 md:hidden">
           {rows.map((r) => {
             const isSelected = selectedMonth === r.month;
@@ -256,7 +251,7 @@ export default function ChartsAndSummary({
                 onClick={() => onSelectMonth(r.month)}
                 className={`rounded-xl border p-3 transition ${
                   isSelected
-                    ? "border-teal-500/50 bg-teal-50 dark:bg-teal-950/40"
+                    ? "border-sky-500/50 bg-sky-50 dark:bg-sky-950/40"
                     : "border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950/50"
                 }`}
               >
@@ -316,7 +311,6 @@ export default function ChartsAndSummary({
           })}
         </div>
 
-        {/* DESKTOP */}
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-[11px] xl:text-xs">
             <thead>
@@ -347,7 +341,7 @@ export default function ChartsAndSummary({
                     key={r.month}
                     onClick={() => onSelectMonth(r.month)}
                     className={`cursor-pointer border-b border-zinc-200 transition hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50 ${
-                      isSelected ? "bg-teal-50 dark:bg-teal-950/50" : ""
+                      isSelected ? "bg-sky-50 dark:bg-sky-950/50" : ""
                     }`}
                   >
                     <td className="px-1.5 py-2 font-semibold text-zinc-900 dark:text-zinc-100">{r.label}</td>

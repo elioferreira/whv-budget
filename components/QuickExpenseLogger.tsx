@@ -12,6 +12,7 @@ import {
   Sparkles,
   Package,
   Users,
+  AlertTriangle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { GroupMember, QuickCategoryKey, QuickExpenseItem } from "@/types/budget";
@@ -27,10 +28,10 @@ const CATEGORIES: {
 }[] = [
   { key: "fuel", label: "Combustível", short: "Comb.", color: "text-orange-600 dark:text-orange-400", bg: "bg-orange-500/15", border: "border-orange-500/30", Icon: Fuel },
   { key: "camping", label: "Campings / Estacionamento", short: "Camp.", color: "text-amber-600 dark:text-amber-400", bg: "bg-amber-500/15", border: "border-amber-500/30", Icon: Tent },
-  { key: "food", label: "Alimentação", short: "Alim.", color: "text-red-600 dark:text-red-400", bg: "bg-red-500/15", border: "border-red-500/30", Icon: ShoppingCart },
-  { key: "internet", label: "Internet", short: "Internet", color: "text-blue-600 dark:text-blue-400", bg: "bg-blue-500/15", border: "border-blue-500/30", Icon: Wifi },
-  { key: "leisure", label: "Lazer / Passeios", short: "Lazer", color: "text-purple-600 dark:text-purple-400", bg: "bg-purple-500/15", border: "border-purple-500/30", Icon: Sparkles },
-  { key: "contingencies", label: "Van / Imprevistos", short: "Imprev.", color: "text-zinc-700 dark:text-zinc-300", bg: "bg-zinc-500/15", border: "border-zinc-500/30", Icon: Package },
+  { key: "food", label: "Alimentação", short: "Alim.", color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/15", border: "border-emerald-500/30", Icon: ShoppingCart },
+  { key: "internet", label: "Internet", short: "Internet", color: "text-sky-600 dark:text-sky-400", bg: "bg-sky-500/15", border: "border-sky-500/30", Icon: Wifi },
+  { key: "leisure", label: "Lazer / Passeios", short: "Lazer", color: "text-violet-600 dark:text-violet-400", bg: "bg-violet-500/15", border: "border-violet-500/30", Icon: Sparkles },
+  { key: "contingencies", label: "Van / Imprevistos", short: "Imprev.", color: "text-zinc-600 dark:text-zinc-300", bg: "bg-zinc-500/15", border: "border-zinc-500/30", Icon: Package },
 ];
 
 const CAT_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.key, c])) as Record<
@@ -54,6 +55,7 @@ type Props = {
   userId: string;
   members: GroupMember[];
   monthLabel: string;
+  lastWeekTotals: Record<QuickCategoryKey, number>;
   onApplyToDraft: (totals: Record<QuickCategoryKey, number>, count: number) => void;
   onPendingChange: (count: number) => void;
   onToast: (text: string, isError?: boolean) => void;
@@ -63,6 +65,7 @@ export default function QuickExpenseLogger({
   userId,
   members,
   monthLabel,
+  lastWeekTotals,
   onApplyToDraft,
   onPendingChange,
   onToast,
@@ -178,8 +181,7 @@ export default function QuickExpenseLogger({
   }, [items, userId]);
 
   const myRealTotal = useMemo(
-    () =>
-      Object.values(totalsByCategory).reduce((a, b) => a + b, 0),
+    () => Object.values(totalsByCategory).reduce((a, b) => a + b, 0),
     [totalsByCategory]
   );
 
@@ -283,7 +285,7 @@ export default function QuickExpenseLogger({
   if (loading) return <p className="p-6 text-sm text-zinc-500">Carregando anotações...</p>;
 
   return (
-    <div className="space-y-5 pb-32">
+    <div className="space-y-5 pb-40">
       <section className="rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-50 to-white p-5 shadow-sm dark:from-teal-950/50 dark:to-zinc-900/90">
         <div className="flex items-center justify-between border-b border-teal-500/30 pb-2.5">
           <div>
@@ -305,7 +307,10 @@ export default function QuickExpenseLogger({
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {CATEGORIES.map((cat) => {
             const val = totalsByCategory[cat.key] ?? 0;
+            const lastVal = lastWeekTotals[cat.key] ?? 0;
             const isSelected = selectedCategory === cat.key;
+            const exceeded = lastVal > 0 && val > lastVal;
+
             return (
               <button
                 key={cat.key}
@@ -313,15 +318,23 @@ export default function QuickExpenseLogger({
                 onClick={() => setSelectedCategory(cat.key)}
                 className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition ${
                   isSelected
-                    ? `${cat.border} ${cat.bg} ring-1 ring-teal-500/50`
+                    ? `${cat.border} ${cat.bg} ring-1 ring-sky-500/50`
                     : "border-zinc-200 bg-white hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950/50 dark:hover:bg-zinc-900"
                 }`}
               >
                 <div className="min-w-0">
-                  <p className={`truncate text-[11px] font-semibold ${cat.color}`}>{cat.short}</p>
+                  <p className={`truncate text-[11px] font-semibold ${cat.color}`}>
+                    {cat.short}
+                  </p>
                   <p className="text-xs font-bold tabular-nums text-zinc-800 dark:text-zinc-200">
                     {formatNzd(val)}
                   </p>
+                  {exceeded && (
+                    <span className="mt-0.5 inline-flex items-center gap-0.5 text-[9px] font-semibold text-amber-500">
+                      <AlertTriangle className="h-2.5 w-2.5" />
+                      + que últ. semana
+                    </span>
+                  )}
                 </div>
                 <cat.Icon className={`h-4 w-4 shrink-0 ${cat.color}`} />
               </button>
@@ -346,8 +359,10 @@ export default function QuickExpenseLogger({
               placeholder="0,00"
               value={amountText}
               onChange={(e) => setAmountText(e.target.value.replace(/[^0-9.,-]/g, ""))}
-              onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-right text-base font-bold tabular-nums text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100 dark:placeholder:text-zinc-600"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleAdd();
+              }}
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-right text-base font-bold tabular-nums text-zinc-900 placeholder:text-zinc-400 focus:border-sky-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100 dark:placeholder:text-zinc-600"
             />
           </div>
 
@@ -361,13 +376,15 @@ export default function QuickExpenseLogger({
                 placeholder="Ex.: Mercado, gasolina, camping..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
-                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100 dark:placeholder:text-zinc-600"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleAdd();
+                }}
+                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-sky-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100 dark:placeholder:text-zinc-600"
               />
               <button
                 type="button"
                 onClick={handleAdd}
-                className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 text-xs font-bold text-white shadow transition hover:bg-teal-500"
+                className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 text-xs font-bold text-white shadow transition hover:bg-sky-500"
               >
                 <Plus className="h-4 w-4" />
                 Adicionar
@@ -376,27 +393,9 @@ export default function QuickExpenseLogger({
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat.key}
-              type="button"
-              onClick={() => setSelectedCategory(cat.key)}
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                selectedCategory === cat.key
-                  ? `${cat.border} ${cat.bg} ${cat.color}`
-                  : "border-zinc-200 bg-zinc-50 text-zinc-500 hover:text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400 dark:hover:text-zinc-200"
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
-        </div>
-
-        {/* DIVIDIR COM AMIGOS */}
-        <div className="mt-4 rounded-xl border border-teal-500/25 bg-teal-500/5 p-3.5">
+        <div className="mt-4 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3.5">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-teal-800 dark:text-teal-200">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-sky-800 dark:text-sky-200">
               <Users className="h-4 w-4" />
               Dividir com amigos
             </span>
@@ -404,7 +403,7 @@ export default function QuickExpenseLogger({
               type="button"
               onClick={() => setSplitGroup((p) => !p)}
               className={`relative h-6 w-11 rounded-full transition ${
-                splitGroup ? "bg-teal-500" : "bg-zinc-300 dark:bg-zinc-700"
+                splitGroup ? "bg-sky-500" : "bg-zinc-300 dark:bg-zinc-700"
               }`}
             >
               <span
@@ -424,7 +423,7 @@ export default function QuickExpenseLogger({
                 <select
                   value={paidBy}
                   onChange={(e) => setPaidBy(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 focus:border-teal-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100"
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 focus:border-sky-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100"
                 >
                   {members.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -449,7 +448,7 @@ export default function QuickExpenseLogger({
                         onClick={() => toggleSplitId(m.id)}
                         className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
                           active
-                            ? "border-teal-500/50 bg-teal-500/20 text-teal-800 dark:text-teal-200"
+                            ? "border-sky-500/50 bg-sky-500/20 text-sky-800 dark:text-sky-200"
                             : "border-zinc-300 bg-white text-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400"
                         }`}
                       >
@@ -501,7 +500,9 @@ export default function QuickExpenseLogger({
                   className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 dark:border-zinc-800/80 dark:bg-zinc-950/50"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${cat.border} ${cat.bg} ${cat.color}`}>
+                    <span
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${cat.border} ${cat.bg} ${cat.color}`}
+                    >
                       <cat.Icon className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
@@ -510,7 +511,9 @@ export default function QuickExpenseLogger({
                       </p>
                       <p className="text-[11px] text-zinc-500">
                         {cat.short}
-                        {it.split_with.length > 0 ? ` · dividido (${participants.length}x)` : ""}
+                        {it.split_with.length > 0
+                          ? ` · dividido (${participants.length}x)`
+                          : ""}
                       </p>
                     </div>
                   </div>
@@ -521,7 +524,7 @@ export default function QuickExpenseLogger({
                         {formatNzd(it.amount)}
                       </p>
                       {it.split_with.length > 0 && (
-                        <p className="text-[10px] text-teal-600 dark:text-teal-300">
+                        <p className="text-[10px] text-sky-600 dark:text-sky-300">
                           sua parte: {formatNzd(myPart)}
                         </p>
                       )}
@@ -542,13 +545,13 @@ export default function QuickExpenseLogger({
       </section>
 
       {items.length > 0 && (
-        <div className="sticky bottom-24 z-20 pt-1">
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+74px)] z-30 flex justify-center px-3 pointer-events-none">
           <button
             type="button"
             onClick={handleSendToWeek}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-teal-500/60 bg-gradient-to-r from-teal-600 to-emerald-600 px-4 text-sm font-bold text-white shadow-[0_10px_25px_rgba(13,148,136,0.35)] transition hover:brightness-110"
+            className="pointer-events-auto flex h-11 w-full max-w-[460px] items-center justify-center gap-2 rounded-2xl border border-sky-400/50 bg-gradient-to-r from-sky-600 to-teal-600 px-4 text-xs font-bold text-white shadow-[0_8px_22px_rgba(14,165,233,0.45)] transition hover:brightness-110"
           >
-            <Check className="h-5 w-5" />
+            <Check className="h-4 w-4" />
             Lançar nos Gastos Semanais ({formatNzd(myRealTotal)}) · {monthLabel}
           </button>
         </div>
