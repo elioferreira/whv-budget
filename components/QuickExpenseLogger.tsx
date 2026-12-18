@@ -2,7 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Trash2, Plus, Check, ShoppingCart, Fuel, Tent, Wifi, Sparkles, Package, Users,
+  Trash2,
+  Plus,
+  Check,
+  ShoppingCart,
+  Fuel,
+  Tent,
+  Wifi,
+  Sparkles,
+  Package,
+  Users,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { GroupMember, QuickCategoryKey, QuickExpenseItem } from "@/types/budget";
@@ -29,7 +38,10 @@ const CAT_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.key, c])) as Record<
   (typeof CATEGORIES)[number]
 >;
 
-const numberBR = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const numberBR = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 const formatNzd = (v: number) => `$${numberBR.format(Number(v) || 0)}`;
 
 function parseNumber(str: string): number {
@@ -41,6 +53,8 @@ function parseNumber(str: string): number {
 type Props = {
   userId: string;
   members: GroupMember[];
+  monthLabel: string;
+  onApplyToDraft: (totals: Record<QuickCategoryKey, number>, count: number) => void;
   onPendingChange: (count: number) => void;
   onToast: (text: string, isError?: boolean) => void;
 };
@@ -48,6 +62,8 @@ type Props = {
 export default function QuickExpenseLogger({
   userId,
   members,
+  monthLabel,
+  onApplyToDraft,
   onPendingChange,
   onToast,
 }: Props) {
@@ -55,21 +71,20 @@ export default function QuickExpenseLogger({
 
   const [items, setItems] = useState<QuickExpenseItem[]>([]);
   const [loading, setLoading] = useState(true);
-
-  const [selectedCategory, setSelectedCategory] = useState<QuickCategoryKey>("fuel");
+  const [selectedCategory, setSelectedCategory] = useState<QuickCategoryKey>("food");
   const [amountText, setAmountText] = useState("");
   const [description, setDescription] = useState("");
-  const [expenseDate, setExpenseDate] = useState(() => new Date().toISOString().slice(0, 10));
+
+  const [splitGroup, setSplitGroup] = useState(false);
   const [paidBy, setPaidBy] = useState(userId);
-  const [splitGroup, setSplitGroup] = useState(true);
-  const [splitIds, setSplitIds] = useState<string[]>(() => members.map((m) => m.id));
+  const [splitIds, setSplitIds] = useState<string[]>([]);
 
   const storageKey = `whv:quick:${userId}`;
 
   useEffect(() => {
     setSplitIds((prev) => {
-      if (prev.length === 0) return members.map((m) => m.id);
-      return prev;
+      if (prev.length > 0) return prev;
+      return members.map((m) => m.id);
     });
   }, [members]);
 
@@ -94,7 +109,7 @@ export default function QuickExpenseLogger({
           localItems = parsed.map((it) => ({
             id: String(it.id ?? crypto.randomUUID()),
             user_id: String(it.user_id ?? userId),
-            category: (it.category in CAT_MAP ? it.category : "contingencies") as QuickCategoryKey,
+            category: (it.category in CAT_MAP ? it.category : "food") as QuickCategoryKey,
             description: String(it.description ?? ""),
             amount: Number(it.amount ?? 0),
             paid_by: String(it.paid_by ?? userId),
@@ -112,7 +127,7 @@ export default function QuickExpenseLogger({
     apply(localItems);
     setLoading(false);
 
-    async function syncDb() {
+    async function syncFromDb() {
       try {
         const { data, error } = await supabase
           .from("quick_expenses")
@@ -124,7 +139,7 @@ export default function QuickExpenseLogger({
         const dbItems: QuickExpenseItem[] = data.map((r) => ({
           id: String(r.id),
           user_id: String(r.user_id),
-          category: (r.category in CAT_MAP ? r.category : "contingencies") as QuickCategoryKey,
+          category: (r.category in CAT_MAP ? r.category : "food") as QuickCategoryKey,
           description: String(r.description ?? ""),
           amount: Number(r.amount ?? 0),
           paid_by: String(r.paid_by ?? r.user_id),
@@ -134,28 +149,17 @@ export default function QuickExpenseLogger({
           created_at: String(r.created_at ?? new Date().toISOString()),
         }));
 
-        apply(dbItems);
+        if (dbItems.length > 0) apply(dbItems);
       } catch {}
     }
 
-    syncDb();
+    syncFromDb();
 
     return () => {
       mounted = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
-
-  // Quanto dos itens pendentes é gasto REAL do usuário (individual ou parte da divisão)
-  const myRealTotal = useMemo(() => {
-    return items.reduce((sum, it) => {
-      const total = Number(it.amount || 0);
-      if (!it.split_with.length) return sum + total;
-      const participants = Array.from(new Set([it.paid_by, ...it.split_with]));
-      if (!participants.includes(userId)) return sum;
-      return sum + total / participants.length;
-    }, 0);
-  }, [items, userId]);
 
   const totalsByCategory = useMemo(() => {
     const totals: Record<QuickCategoryKey, number> = {
@@ -172,6 +176,12 @@ export default function QuickExpenseLogger({
     });
     return totals;
   }, [items, userId]);
+
+  const myRealTotal = useMemo(
+    () =>
+      Object.values(totalsByCategory).reduce((a, b) => a + b, 0),
+    [totalsByCategory]
+  );
 
   function toggleSplitId(id: string) {
     setSplitIds((prev) =>
@@ -196,9 +206,9 @@ export default function QuickExpenseLogger({
       category: selectedCategory,
       description: description.trim() || CAT_MAP[selectedCategory].short,
       amount,
-      paid_by: paidBy,
+      paid_by: splitGroup ? paidBy : userId,
       split_with: splitGroup ? participants : [],
-      expense_date: expenseDate,
+      expense_date: new Date().toISOString().slice(0, 10),
       settled: false,
       created_at: new Date().toISOString(),
     };
@@ -241,12 +251,33 @@ export default function QuickExpenseLogger({
     } catch {}
   }
 
+  async function handleClearAll() {
+    if (items.length === 0) return;
+    setItems([]);
+    onPendingChange(0);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify([]));
+    } catch {}
+    try {
+      await supabase.from("quick_expenses").delete().eq("user_id", userId);
+    } catch {}
+    onToast("Anotações limpas.");
+  }
+
   async function handleSendToWeek() {
     if (items.length === 0) {
       onToast("Nenhum gasto anotado ainda.", true);
       return;
     }
-    onToast("Gastos aplicados ao fechamento da semana!");
+    onApplyToDraft(totalsByCategory, items.length);
+    setItems([]);
+    onPendingChange(0);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify([]));
+    } catch {}
+    try {
+      await supabase.from("quick_expenses").delete().eq("user_id", userId);
+    } catch {}
   }
 
   if (loading) return <p className="p-6 text-sm text-zinc-500">Carregando anotações...</p>;
@@ -257,10 +288,10 @@ export default function QuickExpenseLogger({
         <div className="flex items-center justify-between border-b border-teal-500/30 pb-2.5">
           <div>
             <h2 className="text-sm font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
-              Anotar Gasto
+              Anotar Gastos da Semana
             </h2>
             <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
-              Seu gasto real individual: <strong>{formatNzd(myRealTotal)}</strong>
+              Seu gasto real: <strong>{formatNzd(myRealTotal)}</strong> · Enviar para {monthLabel}
             </p>
           </div>
           <div className="rounded-lg bg-teal-500/15 px-2.5 py-1 text-right">
@@ -305,8 +336,10 @@ export default function QuickExpenseLogger({
         </h3>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-          <div className="sm:col-span-3">
-            <label className="mb-1 block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Valor (NZD)</label>
+          <div className="sm:col-span-4">
+            <label className="mb-1 block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Valor (NZD)
+            </label>
             <input
               type="text"
               inputMode="decimal"
@@ -318,35 +351,54 @@ export default function QuickExpenseLogger({
             />
           </div>
 
-          <div className="sm:col-span-5">
-            <label className="mb-1 block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Descrição (opcional)</label>
-            <input
-              type="text"
-              placeholder="Ex.: Mercado, gasolina..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100 dark:placeholder:text-zinc-600"
-            />
-          </div>
-
-          <div className="sm:col-span-4">
-            <label className="mb-1 block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Data</label>
-            <input
-              type="date"
-              value={expenseDate}
-              onChange={(e) => setExpenseDate(e.target.value)}
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-teal-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100"
-            />
+          <div className="sm:col-span-8">
+            <label className="mb-1 block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Descrição (opcional)
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Ex.: Mercado, gasolina, camping..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
+                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100 dark:placeholder:text-zinc-600"
+              />
+              <button
+                type="button"
+                onClick={handleAdd}
+                className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 text-xs font-bold text-white shadow transition hover:bg-teal-500"
+              >
+                <Plus className="h-4 w-4" />
+                Adicionar
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* MÓDULO DIVIDIR GASTO */}
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {CATEGORIES.map((cat) => (
+            <button
+              key={cat.key}
+              type="button"
+              onClick={() => setSelectedCategory(cat.key)}
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                selectedCategory === cat.key
+                  ? `${cat.border} ${cat.bg} ${cat.color}`
+                  : "border-zinc-200 bg-zinc-50 text-zinc-500 hover:text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400 dark:hover:text-zinc-200"
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+
+        {/* DIVIDIR COM AMIGOS */}
         <div className="mt-4 rounded-xl border border-teal-500/25 bg-teal-500/5 p-3.5">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-xs font-semibold text-teal-800 dark:text-teal-200">
               <Users className="h-4 w-4" />
-              Dividir com o grupo?
+              Dividir com amigos
             </span>
             <button
               type="button"
@@ -384,7 +436,7 @@ export default function QuickExpenseLogger({
 
               <div>
                 <label className="mb-1 block text-[11px] text-zinc-600 dark:text-zinc-400">
-                  Participantes da divisão
+                  Participantes
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {members.map((m) => {
@@ -409,24 +461,24 @@ export default function QuickExpenseLogger({
               </div>
             </div>
           )}
-
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={handleAdd}
-              className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 text-xs font-bold text-white shadow transition hover:bg-teal-500"
-            >
-              <Plus className="h-4 w-4" />
-              Adicionar gasto
-            </button>
-          </div>
         </div>
       </section>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90 sm:p-5">
-        <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
-          Lançados ({items.length})
-        </h3>
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
+            Anotados nesta semana ({items.length})
+          </h3>
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={handleClearAll}
+              className="text-[11px] text-zinc-500 underline decoration-zinc-400 underline-offset-2 hover:text-red-500 dark:text-zinc-400 dark:decoration-zinc-600 dark:hover:text-red-400"
+            >
+              Limpar tudo
+            </button>
+          )}
+        </div>
 
         {items.length === 0 ? (
           <p className="rounded-xl border border-dashed border-zinc-300 px-4 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800">
@@ -457,7 +509,7 @@ export default function QuickExpenseLogger({
                         {it.description}
                       </p>
                       <p className="text-[11px] text-zinc-500">
-                        {cat.short} · {it.expense_date}
+                        {cat.short}
                         {it.split_with.length > 0 ? ` · dividido (${participants.length}x)` : ""}
                       </p>
                     </div>
@@ -497,7 +549,7 @@ export default function QuickExpenseLogger({
             className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-teal-500/60 bg-gradient-to-r from-teal-600 to-emerald-600 px-4 text-sm font-bold text-white shadow-[0_10px_25px_rgba(13,148,136,0.35)] transition hover:brightness-110"
           >
             <Check className="h-5 w-5" />
-            Consolidar gastos ({formatNzd(myRealTotal)})
+            Lançar nos Gastos Semanais ({formatNzd(myRealTotal)}) · {monthLabel}
           </button>
         </div>
       )}
