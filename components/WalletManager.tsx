@@ -2,25 +2,17 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Wallet,
-  Plus,
-  Trash2,
-  Target,
-  PiggyBank,
-  Landmark,
-  TrendingUp,
-  ShieldCheck,
-  CircleDollarSign,
+  Wallet, Plus, Trash2, Target, PiggyBank, Landmark, TrendingUp, ShieldCheck,
+  CircleDollarSign, Copy, Check, Users,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import type { GroupMember, QuickExpenseItem } from "@/types/budget";
 
 type WalletCategory = "Reserva" | "Investimento" | "KiwiSaver" | "Conta" | "Outro";
 
 const CATEGORIES: {
   key: WalletCategory;
-  color: string;
-  bg: string;
-  border: string;
+  color: string; bg: string; border: string;
   Icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { key: "Reserva", color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/15", border: "border-emerald-500/30", Icon: PiggyBank },
@@ -43,11 +35,8 @@ type WalletItem = {
   created_at: string;
 };
 
-const numberBR = new Intl.NumberFormat("pt-BR", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-const formatNzd = (value: number) => `$${numberBR.format(Number(value) || 0)}`;
+const numberBR = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const formatNzd = (v: number) => `$${numberBR.format(Number(v) || 0)}`;
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 function parseNumber(str: string): number {
@@ -58,16 +47,22 @@ function parseNumber(str: string): number {
 
 type Props = {
   userId: string;
+  members: GroupMember[];
+  expenses: QuickExpenseItem[];
   exchangeRate: number;
   totalBudgetSavings: number;
   onToast: (text: string, isError?: boolean) => void;
+  onRefreshExpenses: () => Promise<void>;
 };
 
 export default function WalletManager({
   userId,
+  members,
+  expenses,
   exchangeRate,
   totalBudgetSavings,
   onToast,
+  onRefreshExpenses,
 }: Props) {
   const supabase = createClient();
 
@@ -77,9 +72,21 @@ export default function WalletManager({
   const [category, setCategory] = useState<WalletCategory>("Reserva");
   const [amountText, setAmountText] = useState("");
   const [goalText, setGoalText] = useState("");
+  const [revTags, setRevTags] = useState<Record<string, string>>({});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const storageKey = `whv:wallet:${userId}`;
   const goalKey = `whv:wallet_goal:${userId}`;
+
+  useEffect(() => {
+    setRevTags((prev) => {
+      const next = { ...prev };
+      members.forEach((m) => {
+        if (next[m.id] === undefined && m.revtag) next[m.id] = m.revtag;
+      });
+      return next;
+    });
+  }, [members]);
 
   useEffect(() => {
     let mounted = true;
@@ -89,9 +96,7 @@ export default function WalletManager({
       setItems(next);
       try {
         localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        // ignora
-      }
+      } catch {}
     }
 
     let localItems: WalletItem[] = [];
@@ -136,23 +141,8 @@ export default function WalletManager({
           created_at: String(r.created_at ?? new Date().toISOString()),
         }));
 
-        if (dbItems.length > 0) {
-          apply(dbItems);
-        } else if (localItems.length > 0) {
-          await supabase.from("wallet_items").insert(
-            localItems.map((it) => ({
-              id: it.id,
-              user_id: userId,
-              name: it.name,
-              category: it.category,
-              amount: it.amount,
-              created_at: it.created_at,
-            }))
-          );
-        }
-      } catch {
-        // funciona local
-      }
+        if (dbItems.length > 0) apply(dbItems);
+      } catch {}
     }
 
     syncDb();
@@ -182,16 +172,51 @@ export default function WalletManager({
     return map;
   }, [items]);
 
+  // ================= ACERTO REVOLUT (SPLITWISE SIMPLIFICADO) =================
+  const groupBalances = useMemo(() => {
+    const bal: Record<string, number> = {};
+    members.forEach((m) => (bal[m.id] = 0));
+
+    // Cada gasto dividido: quem pagou recebe dos outros; cada um paga sua parte a quem pagou
+    expenses.forEach((ex) => {
+      if (!ex.split_with || ex.split_with.length === 0) return;
+      const participants = Array.from(new Set([ex.paid_by, ...ex.split_with]));
+      if (participants.length < 2) return;
+      const share = Number(ex.amount) / participants.length;
+
+      participants.forEach((pid) => {
+        if (pid === ex.paid_by) {
+          bal[pid] = (bal[pid] ?? 0) + (share * (participants.length - 1));
+        } else {
+          bal[pid] = (bal[pid] ?? 0) - share;
+        }
+      });
+    });
+
+    return bal;
+  }, [members, expenses]);
+
+  const myGroupBalance = groupBalances[userId] ?? 0;
+
+  function memberName(id: string) {
+    return members.find((m) => m.id === id)?.name ?? "Amigo";
+  }
+
+  async function handleDelete(id: string) {
+    const next = items.filter((it) => it.id !== id);
+    setItems(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {}
+    try {
+      await supabase.from("wallet_items").delete().eq("id", id).eq("user_id", userId);
+    } catch {}
+  }
+
   async function handleAdd() {
     const value = parseNumber(amountText);
-    if (!name.trim()) {
-      onToast("Dê um nome para a carteira/ativo.", true);
-      return;
-    }
-    if (value <= 0) {
-      onToast("Informe um valor maior que zero.", true);
-      return;
-    }
+    if (!name.trim()) { onToast("Dê um nome para a carteira/ativo.", true); return; }
+    if (value <= 0) { onToast("Informe um valor maior que zero.", true); return; }
 
     const newItem: WalletItem = {
       id: crypto.randomUUID(),
@@ -203,56 +228,79 @@ export default function WalletManager({
 
     const next = [newItem, ...items];
     setItems(next);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      // ignora
-    }
-
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch {}
     setName("");
     setAmountText("");
     onToast("Adicionado à carteira!");
-
     try {
       await supabase.from("wallet_items").insert({
-        id: newItem.id,
-        user_id: userId,
-        name: newItem.name,
-        category: newItem.category,
-        amount: newItem.amount,
-        created_at: newItem.created_at,
+        id: newItem.id, user_id: userId, name: newItem.name,
+        category: newItem.category, amount: newItem.amount, created_at: newItem.created_at,
       });
-    } catch {
-      // ignora
-    }
-  }
-
-  async function handleDelete(id: string) {
-    const next = items.filter((it) => it.id !== id);
-    setItems(next);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      // ignora
-    }
-
-    try {
-      await supabase.from("wallet_items").delete().eq("id", id).eq("user_id", userId);
-    } catch {
-      // ignora
-    }
+    } catch {}
   }
 
   function handleGoalChange(val: string) {
     setGoalText(val);
+    try { localStorage.setItem(goalKey, val); } catch {}
+  }
+
+  async function saveRevTag(memberId: string) {
+    const tag = (revTags[memberId] ?? "").trim();
     try {
-      localStorage.setItem(goalKey, val);
+      await supabase.from("profiles").update({ revtag: tag }).eq("id", memberId);
+      onToast("Revtag salvo!");
     } catch {
-      // ignora
+      onToast("Não foi possível salvar o revtag.", true);
+    }
+  }
+
+  async function settleBetween(creditorId: string, debtorId: string, amount: number) {
+    // Marca como acertados os gastos divididos envolvendo esses dois; simplificação: marca settled=true nos do grupo atual
+    try {
+      for (const ex of expenses) {
+        if (!ex.split_with?.length) continue;
+        if (ex.paid_by === creditorId && ex.split_with.includes(debtorId)) {
+          await supabase.from("quick_expenses").update({ settled: true }).eq("id", ex.id);
+        }
+        if (ex.paid_by === debtorId && ex.split_with.includes(creditorId)) {
+          await supabase.from("quick_expenses").update({ settled: true }).eq("id", ex.id);
+        }
+      }
+      await onRefreshExpenses();
+      onToast(`Acerto registrado: ${memberName(debtorId)} → ${memberName(creditorId)} (${formatNzd(amount)})`);
+    } catch {
+      onToast("Erro ao marcar como acertado.", true);
+    }
+  }
+
+  async function copyToClipboard(text: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(key);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      onToast("Não foi possível copiar.", true);
     }
   }
 
   if (loading) return <p className="p-6 text-sm text-zinc-500">Carregando carteira...</p>;
+
+  // Lista simplificada de dívidas (quem deve para quem)
+  const settlements: Array<{ from: string; to: string; amount: number }> = [];
+  const positives = Object.entries(groupBalances).filter(([, v]) => v > 0.01);
+  const negatives = Object.entries(groupBalances).filter(([, v]) => v < -0.01);
+  negatives.forEach(([debtor, debtVal]) => {
+    let remaining = Math.abs(debtVal);
+    for (const [creditor, credVal] of positives) {
+      if (remaining <= 0.01) break;
+      const pay = Math.min(remaining, credVal);
+      if (pay > 0.01) {
+        settlements.push({ from: debtor, to: creditor, amount: pay });
+        remaining -= pay;
+      }
+    }
+  });
 
   return (
     <div className="space-y-5 pb-28">
@@ -264,9 +312,6 @@ export default function WalletManager({
               Carteira & Investimentos
             </h2>
           </div>
-          <span className="rounded-md bg-teal-500/15 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:text-teal-200">
-            Alocado
-          </span>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -281,9 +326,7 @@ export default function WalletManager({
           </div>
 
           <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3">
-            <p className="text-[11px] uppercase text-emerald-700/80 dark:text-emerald-300/80">
-              Economia no WHV Finance
-            </p>
+            <p className="text-[11px] uppercase text-emerald-700/80 dark:text-emerald-300/80">Economia no WHV Finance</p>
             <p className="mt-1 text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
               {formatNzd(totalBudgetSavings)}
             </p>
@@ -315,10 +358,7 @@ export default function WalletManager({
             {goalValue > 0 && (
               <div className="mt-2">
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-400 transition-all"
-                    style={{ width: `${goalProgress}%` }}
-                  />
+                  <div className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-400 transition-all" style={{ width: `${goalProgress}%` }} />
                 </div>
                 <p className="mt-1 text-[10px] text-zinc-500 dark:text-zinc-400">
                   Faltam {formatNzd(remainingGoal)} para a meta
@@ -330,10 +370,7 @@ export default function WalletManager({
 
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {CATEGORIES.map((cat) => (
-            <div
-              key={cat.key}
-              className="flex items-center justify-between rounded-lg border border-zinc-200 bg-white/70 px-2.5 py-2 dark:border-zinc-800/80 dark:bg-zinc-950/40"
-            >
+            <div key={cat.key} className="flex items-center justify-between rounded-lg border border-zinc-200 bg-white/70 px-2.5 py-2 dark:border-zinc-800/80 dark:bg-zinc-950/40">
               <div>
                 <p className={`text-[10px] font-semibold ${cat.color}`}>{cat.key}</p>
                 <p className="text-xs font-bold tabular-nums text-zinc-800 dark:text-zinc-200">
@@ -346,15 +383,118 @@ export default function WalletManager({
         </div>
       </section>
 
+      {/* ACERTO REVOLUT DO GRUPO */}
+      <section className="rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-50 to-white p-5 shadow-sm dark:from-indigo-950/40 dark:to-zinc-900/90">
+        <div className="flex items-center justify-between border-b border-indigo-500/30 pb-2.5">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-indigo-700 dark:text-indigo-300" />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+              Grupo Revolut — Acerto Consolidado
+            </h2>
+          </div>
+          <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+            Math.abs(myGroupBalance) < 0.01
+              ? "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+              : myGroupBalance > 0
+              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+              : "bg-red-500/15 text-red-700 dark:text-red-300"
+          }`}>
+            {Math.abs(myGroupBalance) < 0.01
+              ? "Tudo em dia"
+              : myGroupBalance > 0
+              ? `Você tem +${formatNzd(myGroupBalance)} a receber`
+              : `Você deve ${formatNzd(Math.abs(myGroupBalance))}`}
+          </span>
+        </div>
+
+        {/* Revtags */}
+        <div className="mt-4 space-y-2">
+          {members.map((m) => (
+            <div key={m.id} className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white/80 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950/50">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                  {m.name} {m.id === userId ? "(Você)" : ""}
+                </p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{m.email}</p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  placeholder="@revtag"
+                  value={revTags[m.id] ?? ""}
+                  onChange={(e) => setRevTags((p) => ({ ...p, [m.id]: e.target.value }))}
+                  className="w-[120px] rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900 placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => saveRevTag(m.id)}
+                  className="rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-500"
+                >
+                  Salvar
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Acertos simplificados */}
+        <div className="mt-4">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-indigo-700/80 dark:text-indigo-300/80">
+            Transferências para zerar o grupo
+          </p>
+
+          {settlements.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-zinc-300 px-3 py-4 text-center text-xs text-zinc-500 dark:border-zinc-800">
+              Nenhuma pendência no grupo.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {settlements.map((s, idx) => {
+                const tag = revTags[s.to] || "@revtag";
+                return (
+                  <div key={idx} className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
+                    <div className="text-xs">
+                      <p className="font-semibold text-zinc-900 dark:text-zinc-100">
+                        {memberName(s.from)} → {memberName(s.to)}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Revolut: {tag}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(`${tag} ${s.amount.toFixed(2)}`, `${idx}-copy`)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                      >
+                        {copiedId === `${idx}-copy` ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                        Copiar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => settleBetween(s.to, s.from, s.amount)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-2.5 text-[11px] font-semibold text-white hover:bg-indigo-500"
+                      >
+                        Acertado
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ADICIONAR À CARTEIRA */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90 sm:p-5">
         <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
           Adicionar à carteira
         </h3>
-
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
           <div className="sm:col-span-5">
             <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
-              Nome (ex.: Wise NZD, ETF, KiwiSaver)
+              Nome (ex.: Revolut NZD, Fundo Campervan, KiwiSaver)
             </label>
             <input
               type="text"
@@ -364,7 +504,6 @@ export default function WalletManager({
               className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100 dark:placeholder:text-zinc-600"
             />
           </div>
-
           <div className="sm:col-span-3">
             <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">Valor (NZD)</label>
             <input
@@ -377,7 +516,6 @@ export default function WalletManager({
               className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-right text-sm font-bold tabular-nums text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100 dark:placeholder:text-zinc-600"
             />
           </div>
-
           <div className="sm:col-span-4">
             <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">Tipo</label>
             <div className="flex gap-2">
@@ -407,20 +545,16 @@ export default function WalletManager({
         <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
           Itens na carteira ({items.length})
         </h3>
-
         {items.length === 0 ? (
           <p className="rounded-xl border border-dashed border-zinc-300 px-4 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800">
-            Nenhum valor alocado ainda. Adicione acima onde estão suas economias/investimentos.
+            Nenhum valor alocado ainda.
           </p>
         ) : (
           <div className="space-y-2">
             {items.map((it) => {
               const cat = CAT_MAP[it.category] ?? CAT_MAP.Outro;
               return (
-                <div
-                  key={it.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 dark:border-zinc-800/80 dark:bg-zinc-950/50"
-                >
+                <div key={it.id} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 dark:border-zinc-800/80 dark:bg-zinc-950/50">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${cat.border} ${cat.bg} ${cat.color}`}>
                       <cat.Icon className="h-4 w-4" />
@@ -430,21 +564,15 @@ export default function WalletManager({
                       <p className={`text-[11px] ${cat.color}`}>{it.category}</p>
                     </div>
                   </div>
-
                   <div className="flex items-center gap-2.5">
                     <div className="text-right">
-                      <p className="text-sm font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
-                        {formatNzd(it.amount)}
-                      </p>
-                      <p className="text-[10px] text-zinc-500">
-                        {brl.format(it.amount * exchangeRate)}
-                      </p>
+                      <p className="text-sm font-bold tabular-nums text-zinc-900 dark:text-zinc-100">{formatNzd(it.amount)}</p>
+                      <p className="text-[10px] text-zinc-500">{brl.format(it.amount * exchangeRate)}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleDelete(it.id)}
                       className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-300 bg-white text-zinc-500 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500 dark:hover:text-red-400"
-                      aria-label={`Remover ${it.name}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

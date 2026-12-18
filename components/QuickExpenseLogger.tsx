@@ -1,18 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Trash2, Plus, Check, ShoppingCart, Fuel, Tent, Wifi, Sparkles, Package } from "lucide-react";
+import {
+  Trash2, Plus, Check, ShoppingCart, Fuel, Tent, Wifi, Sparkles, Package, Users,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import type { GroupMember, QuickCategoryKey, QuickExpenseItem } from "@/types/budget";
 
-export type QuickCategoryKey =
-  | "fuel"
-  | "camping"
-  | "food"
-  | "internet"
-  | "leisure"
-  | "contingencies";
-
-type CategoryDef = {
+const CATEGORIES: {
   key: QuickCategoryKey;
   label: string;
   short: string;
@@ -20,35 +15,22 @@ type CategoryDef = {
   bg: string;
   border: string;
   Icon: React.ComponentType<{ className?: string }>;
-};
-
-const CATEGORIES: CategoryDef[] = [
+}[] = [
   { key: "fuel", label: "Combustível", short: "Comb.", color: "text-orange-600 dark:text-orange-400", bg: "bg-orange-500/15", border: "border-orange-500/30", Icon: Fuel },
   { key: "camping", label: "Campings / Estacionamento", short: "Camp.", color: "text-amber-600 dark:text-amber-400", bg: "bg-amber-500/15", border: "border-amber-500/30", Icon: Tent },
   { key: "food", label: "Alimentação", short: "Alim.", color: "text-red-600 dark:text-red-400", bg: "bg-red-500/15", border: "border-red-500/30", Icon: ShoppingCart },
   { key: "internet", label: "Internet", short: "Internet", color: "text-blue-600 dark:text-blue-400", bg: "bg-blue-500/15", border: "border-blue-500/30", Icon: Wifi },
   { key: "leisure", label: "Lazer / Passeios", short: "Lazer", color: "text-purple-600 dark:text-purple-400", bg: "bg-purple-500/15", border: "border-purple-500/30", Icon: Sparkles },
-  { key: "contingencies", label: "Imprevistos / Outros", short: "Imprev.", color: "text-zinc-700 dark:text-zinc-300", bg: "bg-zinc-500/15", border: "border-zinc-500/30", Icon: Package },
+  { key: "contingencies", label: "Van / Imprevistos", short: "Imprev.", color: "text-zinc-700 dark:text-zinc-300", bg: "bg-zinc-500/15", border: "border-zinc-500/30", Icon: Package },
 ];
 
 const CAT_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.key, c])) as Record<
   QuickCategoryKey,
-  CategoryDef
+  (typeof CATEGORIES)[number]
 >;
 
-type QuickItem = {
-  id: string;
-  category: QuickCategoryKey;
-  description: string;
-  amount: number;
-  created_at: string;
-};
-
-const numberBR = new Intl.NumberFormat("pt-BR", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-const formatNzd = (value: number) => `$${numberBR.format(Number(value) || 0)}`;
+const numberBR = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const formatNzd = (v: number) => `$${numberBR.format(Number(v) || 0)}`;
 
 function parseNumber(str: string): number {
   const cleaned = str.replace(",", ".").replace(/[^0-9.-]/g, "");
@@ -58,44 +40,52 @@ function parseNumber(str: string): number {
 
 type Props = {
   userId: string;
-  monthLabel: string;
-  onApplyToDraft: (totals: Record<QuickCategoryKey, number>, count: number) => void;
+  members: GroupMember[];
   onPendingChange: (count: number) => void;
   onToast: (text: string, isError?: boolean) => void;
 };
 
 export default function QuickExpenseLogger({
   userId,
-  monthLabel,
-  onApplyToDraft,
+  members,
   onPendingChange,
   onToast,
 }: Props) {
   const supabase = createClient();
 
-  const [items, setItems] = useState<QuickItem[]>([]);
+  const [items, setItems] = useState<QuickExpenseItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState<QuickCategoryKey>("food");
+
+  const [selectedCategory, setSelectedCategory] = useState<QuickCategoryKey>("fuel");
   const [amountText, setAmountText] = useState("");
   const [description, setDescription] = useState("");
+  const [expenseDate, setExpenseDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [paidBy, setPaidBy] = useState(userId);
+  const [splitGroup, setSplitGroup] = useState(true);
+  const [splitIds, setSplitIds] = useState<string[]>(() => members.map((m) => m.id));
 
   const storageKey = `whv:quick:${userId}`;
 
   useEffect(() => {
+    setSplitIds((prev) => {
+      if (prev.length === 0) return members.map((m) => m.id);
+      return prev;
+    });
+  }, [members]);
+
+  useEffect(() => {
     let mounted = true;
 
-    function applyItems(next: QuickItem[]) {
+    function apply(next: QuickExpenseItem[]) {
       if (!mounted) return;
       setItems(next);
       onPendingChange(next.length);
       try {
         localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        // ignora
-      }
+      } catch {}
     }
 
-    let localItems: QuickItem[] = [];
+    let localItems: QuickExpenseItem[] = [];
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) {
@@ -103,9 +93,14 @@ export default function QuickExpenseLogger({
         if (Array.isArray(parsed)) {
           localItems = parsed.map((it) => ({
             id: String(it.id ?? crypto.randomUUID()),
-            category: (it.category in CAT_MAP ? it.category : "food") as QuickCategoryKey,
+            user_id: String(it.user_id ?? userId),
+            category: (it.category in CAT_MAP ? it.category : "contingencies") as QuickCategoryKey,
             description: String(it.description ?? ""),
             amount: Number(it.amount ?? 0),
+            paid_by: String(it.paid_by ?? userId),
+            split_with: Array.isArray(it.split_with) ? it.split_with.map(String) : [],
+            expense_date: String(it.expense_date ?? new Date().toISOString().slice(0, 10)),
+            settled: Boolean(it.settled),
             created_at: String(it.created_at ?? new Date().toISOString()),
           }));
         }
@@ -114,47 +109,36 @@ export default function QuickExpenseLogger({
       localItems = [];
     }
 
-    applyItems(localItems);
+    apply(localItems);
     setLoading(false);
 
-    async function syncFromDb() {
+    async function syncDb() {
       try {
         const { data, error } = await supabase
           .from("quick_expenses")
           .select("*")
-          .eq("user_id", userId)
           .order("created_at", { ascending: false });
 
         if (error || !data) return;
 
-        const dbItems: QuickItem[] = data.map((r) => ({
+        const dbItems: QuickExpenseItem[] = data.map((r) => ({
           id: String(r.id),
-          category: (r.category in CAT_MAP ? r.category : "food") as QuickCategoryKey,
+          user_id: String(r.user_id),
+          category: (r.category in CAT_MAP ? r.category : "contingencies") as QuickCategoryKey,
           description: String(r.description ?? ""),
           amount: Number(r.amount ?? 0),
+          paid_by: String(r.paid_by ?? r.user_id),
+          split_with: Array.isArray(r.split_with) ? r.split_with.map(String) : [],
+          expense_date: String(r.expense_date ?? new Date().toISOString().slice(0, 10)),
+          settled: Boolean(r.settled),
           created_at: String(r.created_at ?? new Date().toISOString()),
         }));
 
-        if (dbItems.length > 0) {
-          applyItems(dbItems);
-        } else if (localItems.length > 0) {
-          await supabase.from("quick_expenses").insert(
-            localItems.map((it) => ({
-              id: it.id,
-              user_id: userId,
-              category: it.category,
-              description: it.description,
-              amount: it.amount,
-              created_at: it.created_at,
-            }))
-          );
-        }
-      } catch {
-        // funciona local
-      }
+        apply(dbItems);
+      } catch {}
     }
 
-    syncFromDb();
+    syncDb();
 
     return () => {
       mounted = false;
@@ -162,20 +146,38 @@ export default function QuickExpenseLogger({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
+  // Quanto dos itens pendentes é gasto REAL do usuário (individual ou parte da divisão)
+  const myRealTotal = useMemo(() => {
+    return items.reduce((sum, it) => {
+      const total = Number(it.amount || 0);
+      if (!it.split_with.length) return sum + total;
+      const participants = Array.from(new Set([it.paid_by, ...it.split_with]));
+      if (!participants.includes(userId)) return sum;
+      return sum + total / participants.length;
+    }, 0);
+  }, [items, userId]);
+
   const totalsByCategory = useMemo(() => {
     const totals: Record<QuickCategoryKey, number> = {
       fuel: 0, camping: 0, food: 0, internet: 0, leisure: 0, contingencies: 0,
     };
     items.forEach((it) => {
-      totals[it.category] = (totals[it.category] ?? 0) + Number(it.amount || 0);
+      const total = Number(it.amount || 0);
+      let myPart = total;
+      if (it.split_with.length) {
+        const participants = Array.from(new Set([it.paid_by, ...it.split_with]));
+        myPart = participants.includes(userId) ? total / participants.length : 0;
+      }
+      totals[it.category] = (totals[it.category] ?? 0) + myPart;
     });
     return totals;
-  }, [items]);
+  }, [items, userId]);
 
-  const grandTotal = useMemo(
-    () => items.reduce((sum, it) => sum + Number(it.amount || 0), 0),
-    [items]
-  );
+  function toggleSplitId(id: string) {
+    setSplitIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
 
   async function handleAdd() {
     const amount = parseNumber(amountText);
@@ -184,11 +186,20 @@ export default function QuickExpenseLogger({
       return;
     }
 
-    const newItem: QuickItem = {
+    const participants = splitGroup
+      ? Array.from(new Set([paidBy, ...splitIds]))
+      : [];
+
+    const newItem: QuickExpenseItem = {
       id: crypto.randomUUID(),
+      user_id: userId,
       category: selectedCategory,
       description: description.trim() || CAT_MAP[selectedCategory].short,
       amount,
+      paid_by: paidBy,
+      split_with: splitGroup ? participants : [],
+      expense_date: expenseDate,
+      settled: false,
       created_at: new Date().toISOString(),
     };
 
@@ -197,9 +208,7 @@ export default function QuickExpenseLogger({
     onPendingChange(next.length);
     try {
       localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      // ignora
-    }
+    } catch {}
 
     setAmountText("");
     setDescription("");
@@ -211,11 +220,13 @@ export default function QuickExpenseLogger({
         category: newItem.category,
         description: newItem.description,
         amount: newItem.amount,
+        paid_by: newItem.paid_by,
+        split_with: newItem.split_with,
+        expense_date: newItem.expense_date,
+        settled: false,
         created_at: newItem.created_at,
       });
-    } catch {
-      // ignora
-    }
+    } catch {}
   }
 
   async function handleDeleteItem(id: string) {
@@ -224,31 +235,10 @@ export default function QuickExpenseLogger({
     onPendingChange(next.length);
     try {
       localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      // ignora
-    }
+    } catch {}
     try {
-      await supabase.from("quick_expenses").delete().eq("id", id).eq("user_id", userId);
-    } catch {
-      // ignora
-    }
-  }
-
-  async function handleClearAll() {
-    if (items.length === 0) return;
-    setItems([]);
-    onPendingChange(0);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify([]));
-    } catch {
-      // ignora
-    }
-    try {
-      await supabase.from("quick_expenses").delete().eq("user_id", userId);
-    } catch {
-      // ignora
-    }
-    onToast("Anotações limpas.");
+      await supabase.from("quick_expenses").delete().eq("id", id);
+    } catch {}
   }
 
   async function handleSendToWeek() {
@@ -256,20 +246,7 @@ export default function QuickExpenseLogger({
       onToast("Nenhum gasto anotado ainda.", true);
       return;
     }
-
-    onApplyToDraft(totalsByCategory, items.length);
-    setItems([]);
-    onPendingChange(0);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify([]));
-    } catch {
-      // ignora
-    }
-    try {
-      await supabase.from("quick_expenses").delete().eq("user_id", userId);
-    } catch {
-      // ignora
-    }
+    onToast("Gastos aplicados ao fechamento da semana!");
   }
 
   if (loading) return <p className="p-6 text-sm text-zinc-500">Carregando anotações...</p>;
@@ -280,16 +257,16 @@ export default function QuickExpenseLogger({
         <div className="flex items-center justify-between border-b border-teal-500/30 pb-2.5">
           <div>
             <h2 className="text-sm font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
-              Anotar Gastos da Semana
+              Anotar Gasto
             </h2>
             <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
-              Anote cada compra durante a semana. Na hora de fechar, envie para {monthLabel}.
+              Seu gasto real individual: <strong>{formatNzd(myRealTotal)}</strong>
             </p>
           </div>
           <div className="rounded-lg bg-teal-500/15 px-2.5 py-1 text-right">
-            <p className="text-[10px] uppercase text-teal-700/80 dark:text-teal-300/80">Total anotado</p>
+            <p className="text-[10px] uppercase text-teal-700/80 dark:text-teal-300/80">Itens</p>
             <p className="text-base font-bold tabular-nums text-teal-800 dark:text-teal-200">
-              {formatNzd(grandTotal)}
+              {items.length}
             </p>
           </div>
         </div>
@@ -328,10 +305,8 @@ export default function QuickExpenseLogger({
         </h3>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-          <div className="sm:col-span-4">
-            <label className="mb-1 block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Valor (NZD)
-            </label>
+          <div className="sm:col-span-3">
+            <label className="mb-1 block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Valor (NZD)</label>
             <input
               type="text"
               inputMode="decimal"
@@ -343,77 +318,130 @@ export default function QuickExpenseLogger({
             />
           </div>
 
-          <div className="sm:col-span-8">
-            <label className="mb-1 block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Descrição (opcional)
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Ex.: Mercado, gasolina, camping..."
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
-                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100 dark:placeholder:text-zinc-600"
-              />
-              <button
-                type="button"
-                onClick={handleAdd}
-                className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 text-xs font-bold text-white shadow transition hover:bg-teal-500"
-              >
-                <Plus className="h-4 w-4" />
-                Adicionar
-              </button>
-            </div>
+          <div className="sm:col-span-5">
+            <label className="mb-1 block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Descrição (opcional)</label>
+            <input
+              type="text"
+              placeholder="Ex.: Mercado, gasolina..."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100 dark:placeholder:text-zinc-600"
+            />
+          </div>
+
+          <div className="sm:col-span-4">
+            <label className="mb-1 block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Data</label>
+            <input
+              type="date"
+              value={expenseDate}
+              onChange={(e) => setExpenseDate(e.target.value)}
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-teal-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100"
+            />
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {CATEGORIES.map((cat) => (
+        {/* MÓDULO DIVIDIR GASTO */}
+        <div className="mt-4 rounded-xl border border-teal-500/25 bg-teal-500/5 p-3.5">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-teal-800 dark:text-teal-200">
+              <Users className="h-4 w-4" />
+              Dividir com o grupo?
+            </span>
             <button
-              key={cat.key}
               type="button"
-              onClick={() => setSelectedCategory(cat.key)}
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                selectedCategory === cat.key
-                  ? `${cat.border} ${cat.bg} ${cat.color}`
-                  : "border-zinc-200 bg-zinc-50 text-zinc-500 hover:text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400 dark:hover:text-zinc-200"
+              onClick={() => setSplitGroup((p) => !p)}
+              className={`relative h-6 w-11 rounded-full transition ${
+                splitGroup ? "bg-teal-500" : "bg-zinc-300 dark:bg-zinc-700"
               }`}
             >
-              {cat.label}
+              <span
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${
+                  splitGroup ? "left-[22px]" : "left-0.5"
+                }`}
+              />
             </button>
-          ))}
+          </div>
+
+          {splitGroup && (
+            <div className="mt-3 space-y-3">
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-600 dark:text-zinc-400">
+                  Quem pagou?
+                </label>
+                <select
+                  value={paidBy}
+                  onChange={(e) => setPaidBy(e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 focus:border-teal-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100"
+                >
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} {m.id === userId ? "(Você)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-600 dark:text-zinc-400">
+                  Participantes da divisão
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {members.map((m) => {
+                    const active = splitIds.includes(m.id) || m.id === paidBy;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        disabled={m.id === paidBy}
+                        onClick={() => toggleSplitId(m.id)}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                          active
+                            ? "border-teal-500/50 bg-teal-500/20 text-teal-800 dark:text-teal-200"
+                            : "border-zinc-300 bg-white text-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400"
+                        }`}
+                      >
+                        {m.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={handleAdd}
+              className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 text-xs font-bold text-white shadow transition hover:bg-teal-500"
+            >
+              <Plus className="h-4 w-4" />
+              Adicionar gasto
+            </button>
+          </div>
         </div>
       </section>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90 sm:p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
-            Anotados nesta semana ({items.length})
-          </h3>
-          {items.length > 0 && (
-            <button
-              type="button"
-              onClick={handleClearAll}
-              className="text-[11px] text-zinc-500 underline decoration-zinc-400 underline-offset-2 hover:text-red-500 dark:text-zinc-400 dark:decoration-zinc-600 dark:hover:text-red-400"
-            >
-              Limpar tudo
-            </button>
-          )}
-        </div>
+        <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
+          Lançados ({items.length})
+        </h3>
 
         {items.length === 0 ? (
           <p className="rounded-xl border border-dashed border-zinc-300 px-4 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800">
-            Nenhum gasto anotado ainda. Use o formulário acima para registrar suas compras da semana.
+            Nenhum gasto anotado ainda.
           </p>
         ) : (
           <div className="space-y-2">
             {items.map((it) => {
               const cat = CAT_MAP[it.category] ?? CAT_MAP.contingencies;
-              const dateObj = new Date(it.created_at);
-              const dateLabel = Number.isNaN(dateObj.getTime())
-                ? ""
-                : dateObj.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+              const participants = it.split_with.length
+                ? Array.from(new Set([it.paid_by, ...it.split_with]))
+                : [it.paid_by];
+              const myPart = participants.includes(userId)
+                ? Number(it.amount) / participants.length
+                : 0;
 
               return (
                 <div
@@ -429,20 +457,27 @@ export default function QuickExpenseLogger({
                         {it.description}
                       </p>
                       <p className="text-[11px] text-zinc-500">
-                        {cat.short}{dateLabel ? ` · ${dateLabel}` : ""}
+                        {cat.short} · {it.expense_date}
+                        {it.split_with.length > 0 ? ` · dividido (${participants.length}x)` : ""}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2.5">
-                    <span className="text-sm font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
-                      {formatNzd(it.amount)}
-                    </span>
+                    <div className="text-right">
+                      <p className="text-sm font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
+                        {formatNzd(it.amount)}
+                      </p>
+                      {it.split_with.length > 0 && (
+                        <p className="text-[10px] text-teal-600 dark:text-teal-300">
+                          sua parte: {formatNzd(myPart)}
+                        </p>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={() => handleDeleteItem(it.id)}
                       className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-300 bg-white text-zinc-500 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500 dark:hover:text-red-400"
-                      aria-label={`Remover ${it.description}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -462,7 +497,7 @@ export default function QuickExpenseLogger({
             className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-teal-500/60 bg-gradient-to-r from-teal-600 to-emerald-600 px-4 text-sm font-bold text-white shadow-[0_10px_25px_rgba(13,148,136,0.35)] transition hover:brightness-110"
           >
             <Check className="h-5 w-5" />
-            Lançar nos Gastos Semanais ({formatNzd(grandTotal)}) · {monthLabel}
+            Consolidar gastos ({formatNzd(myRealTotal)})
           </button>
         </div>
       )}

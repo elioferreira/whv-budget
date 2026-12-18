@@ -40,3 +40,31 @@ export type MonthRow = {
   savings: number;
   accumulated: number;
 };
+
+export type QuickCategoryKey =
+  | "fuel"
+  | "camping"
+  | "food"
+  | "internet"
+  | "leisure"
+  | "contingencies";
+
+export type QuickExpenseItem = {
+  id: string;
+  user_id: string;
+  category: QuickCategoryKey;
+  description: string;
+  amount: number;
+  paid_by: string;
+  split_with: string[];
+  expense_date: string;
+  settled: boolean;
+  created_at: string;
+};
+
+export type GroupMember = {
+  id: string;
+  name: string;
+  email: string;
+  revtag?: string | null;
+};

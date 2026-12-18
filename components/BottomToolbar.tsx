@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Home,
-  BarChart3,
   ReceiptText,
+  CalendarDays,
+  BarChart3,
   Wallet,
   MoreHorizontal,
   Shield,
@@ -15,7 +16,7 @@ import {
   Moon,
 } from "lucide-react";
 
-export type AppView = "dashboard" | "charts" | "logger" | "wallet";
+export type AppView = "home" | "logger" | "weeks" | "charts" | "wallet";
 
 type Props = {
   activeView: AppView;
@@ -35,11 +36,8 @@ export default function BottomToolbar({
 
   useEffect(() => {
     const saved = localStorage.getItem("whv:theme");
-    if (saved === "light" || saved === "dark") {
-      setTheme(saved);
-    } else {
-      setTheme(document.documentElement.classList.contains("light") ? "light" : "dark");
-    }
+    if (saved === "light" || saved === "dark") setTheme(saved);
+    else setTheme(document.documentElement.classList.contains("light") ? "light" : "dark");
   }, []);
 
   function toggleTheme() {
@@ -47,9 +45,7 @@ export default function BottomToolbar({
     setTheme(next);
     try {
       localStorage.setItem("whv:theme", next);
-    } catch {
-      // ignora
-    }
+    } catch {}
     const root = document.documentElement;
     if (next === "dark") {
       root.classList.add("dark");
@@ -61,15 +57,19 @@ export default function BottomToolbar({
     setMenuOpen(false);
   }
 
+  const tabClass = (active: boolean) =>
+    `flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition ${
+      active
+        ? "bg-teal-500/15 text-teal-600 dark:bg-zinc-800/90 dark:text-teal-300"
+        : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+    }`;
+
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+10px)] z-40 flex justify-center px-3">
-      <div className="relative pointer-events-auto w-full max-w-[440px]">
+      <div className="relative pointer-events-auto w-full max-w-[480px]">
         {menuOpen && (
           <>
-            <div
-              className="fixed inset-0 z-40"
-              onClick={() => setMenuOpen(false)}
-            />
+            <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
             <div className="absolute bottom-full right-0 z-50 mb-3 w-52 overflow-hidden rounded-2xl border border-zinc-200 bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl dark:border-zinc-700/80 dark:bg-zinc-900/95">
               {isAdmin && (
                 <Link
@@ -125,54 +125,13 @@ export default function BottomToolbar({
           </>
         )}
 
-        <nav className="flex items-center justify-between gap-1 rounded-full border border-zinc-200 bg-white/90 px-2 py-1.5 shadow-[0_10px_35px_rgba(0,0,0,0.18)] backdrop-blur-xl dark:border-zinc-700/80 dark:bg-zinc-900/90 dark:shadow-[0_10px_35px_rgba(0,0,0,0.65)]">
-          {/* Orçamento */}
-          <button
-            type="button"
-            onClick={() => {
-              setMenuOpen(false);
-              onSelectView("dashboard");
-            }}
-            className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition ${
-              activeView === "dashboard"
-                ? "bg-teal-500/15 text-teal-600 dark:bg-zinc-800/90 dark:text-teal-300"
-                : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-            }`}
-          >
+        <nav className="flex items-center justify-between gap-0.5 rounded-full border border-zinc-200 bg-white/90 px-1.5 py-1.5 shadow-[0_10px_35px_rgba(0,0,0,0.18)] backdrop-blur-xl dark:border-zinc-700/80 dark:bg-zinc-900/90 dark:shadow-[0_10px_35px_rgba(0,0,0,0.65)]">
+          <button type="button" onClick={() => { setMenuOpen(false); onSelectView("home"); }} className={tabClass(activeView === "home")}>
             <Home className="h-[18px] w-[18px]" />
-            <span className="text-[10px] font-semibold leading-none">Orçamento</span>
+            <span className="text-[10px] font-semibold leading-none">Início</span>
           </button>
 
-          {/* Gráficos */}
-          <button
-            type="button"
-            onClick={() => {
-              setMenuOpen(false);
-              onSelectView("charts");
-            }}
-            className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition ${
-              activeView === "charts"
-                ? "bg-teal-500/15 text-teal-600 dark:bg-zinc-800/90 dark:text-teal-300"
-                : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-            }`}
-          >
-            <BarChart3 className="h-[18px] w-[18px]" />
-            <span className="text-[10px] font-semibold leading-none">Gráficos</span>
-          </button>
-
-          {/* Anotar */}
-          <button
-            type="button"
-            onClick={() => {
-              setMenuOpen(false);
-              onSelectView("logger");
-            }}
-            className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition ${
-              activeView === "logger"
-                ? "bg-teal-500/15 text-teal-600 ring-1 ring-teal-500/40 dark:text-teal-300"
-                : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-            }`}
-          >
+          <button type="button" onClick={() => { setMenuOpen(false); onSelectView("logger"); }} className={`relative ${tabClass(activeView === "logger")}`}>
             <div className="relative">
               <ReceiptText className="h-[18px] w-[18px]" />
               {pendingCount > 0 && (
@@ -184,35 +143,24 @@ export default function BottomToolbar({
             <span className="text-[10px] font-semibold leading-none">Anotar</span>
           </button>
 
-          {/* Carteira */}
-          <button
-            type="button"
-            onClick={() => {
-              setMenuOpen(false);
-              onSelectView("wallet");
-            }}
-            className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition ${
-              activeView === "wallet"
-                ? "bg-teal-500/15 text-teal-600 dark:bg-zinc-800/90 dark:text-teal-300"
-                : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-            }`}
-          >
+          <button type="button" onClick={() => { setMenuOpen(false); onSelectView("weeks"); }} className={tabClass(activeView === "weeks")}>
+            <CalendarDays className="h-[18px] w-[18px]" />
+            <span className="text-[10px] font-semibold leading-none">Semanas</span>
+          </button>
+
+          <button type="button" onClick={() => { setMenuOpen(false); onSelectView("charts"); }} className={tabClass(activeView === "charts")}>
+            <BarChart3 className="h-[18px] w-[18px]" />
+            <span className="text-[10px] font-semibold leading-none">Gráficos</span>
+          </button>
+
+          <button type="button" onClick={() => { setMenuOpen(false); onSelectView("wallet"); }} className={tabClass(activeView === "wallet")}>
             <Wallet className="h-[18px] w-[18px]" />
             <span className="text-[10px] font-semibold leading-none">Carteira</span>
           </button>
 
-          {/* Menu */}
-          <button
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition ${
-              menuOpen
-                ? "bg-teal-500/15 text-teal-600 dark:bg-zinc-800/90 dark:text-teal-300"
-                : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-            }`}
-          >
+          <button type="button" onClick={() => setMenuOpen((p) => !p)} className={tabClass(menuOpen)}>
             <MoreHorizontal className="h-[18px] w-[18px]" />
-            <span className="text-[10px] font-semibold leading-none">Menu</span>
+            <span className="text-[10px] font-semibold leading-none">...</span>
           </button>
         </nav>
       </div>
