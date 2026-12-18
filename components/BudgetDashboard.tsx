@@ -856,29 +856,31 @@ export default function BudgetDashboard({
             {/* TELA INÍCIO */}
       {view === "home" && (
         <div className="space-y-5">
-          {/* HERO AZUL PREMIUM */}
-          <section className="relative overflow-hidden rounded-3xl border border-blue-400/30 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-6 text-center text-white shadow-lg sm:p-8">
-            <div className="pointer-events-none absolute -left-16 -top-16 h-48 w-48 rounded-full bg-sky-400/25 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-20 -right-16 h-56 w-56 rounded-full bg-indigo-400/25 blur-3xl" />
+            {/* HERO VERDE ESMERALDA / CHARCOAL */}
+<section className="relative overflow-hidden rounded-3xl border border-emerald-500/25 bg-[#09090b] bg-gradient-to-br from-emerald-950/90 via-[#0d1714] to-[#09090b] p-6 text-center text-zinc-50 shadow-[0_20px_50px_rgba(0,0,0,0.55)] sm:p-8">
+  <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-emerald-500/20 blur-3xl" />
+  <div className="pointer-events-none absolute -bottom-24 -left-16 h-60 w-60 rounded-full bg-teal-400/10 blur-3xl" />
 
-            <div className="relative z-10 mx-auto max-w-lg">
-              <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-100 backdrop-blur-sm">
-                Economia acumulada · NZD
-              </span>
+  <div className="relative z-10 mx-auto max-w-lg">
+    <span className="inline-flex items-center rounded-full border border-emerald-400/20 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-300 backdrop-blur-sm">
+      Economia acumulada · NZD
+    </span>
 
-              <p className="mt-4 text-4xl font-black tracking-tight text-white sm:text-5xl">
-                {formatNzDollar(totalAccumulated)}
-              </p>
+    <p className="mt-4 text-4xl font-black tracking-tight text-white tabular-nums sm:text-5xl">
+      {formatNzDollar(totalAccumulated)}
+    </p>
 
-              <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/20 px-4 py-1.5 text-xs font-semibold text-blue-50 backdrop-blur-sm">
-                <span>≈ {brl.format(totalAccumulated * fixed.exchange_rate)}</span>
-                <span className="text-blue-200/60">·</span>
-                <span className="text-blue-200/80">
-                  Cotação {fixed.exchange_rate.toFixed(2)}
-                </span>
-              </div>
-            </div>
-          </section>
+    <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-black/35 px-4 py-1.5 text-xs font-semibold text-zinc-100 backdrop-blur-sm">
+      <span className="tabular-nums">
+        ≈ {brl.format(totalAccumulated * fixed.exchange_rate)}
+      </span>
+      <span className="text-emerald-400/50">·</span>
+      <span className="text-emerald-200/80 tabular-nums">
+        Cotação {fixed.exchange_rate.toFixed(2)}
+      </span>
+    </div>
+  </div>
+</section>
 
           {/* LINHA INFERIOR: RESUMO DO MÊS + ACERTOS REVOLUT */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
