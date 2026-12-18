@@ -853,125 +853,159 @@ export default function BudgetDashboard({
         </div>
       )}
 
-      {/* TELA INÍCIO */}
+            {/* TELA INÍCIO */}
       {view === "home" && (
         <div className="space-y-5">
-          {/* HERO AZUL COM SALDO CENTRALIZADO */}
-          <section className="relative overflow-hidden rounded-3xl border border-blue-500/30 bg-gradient-to-b from-blue-50 via-sky-50 to-white p-6 text-center shadow-sm dark:border-blue-500/30 dark:from-blue-950/60 dark:via-sky-950/30 dark:to-zinc-900/90 sm:p-8">
-            <p className="text-xs font-bold uppercase tracking-wider text-blue-700/80 dark:text-blue-300/80">
-              Economia acumulada · NZD
-            </p>
+          {/* HERO AZUL PREMIUM */}
+          <section className="relative overflow-hidden rounded-3xl border border-blue-400/30 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-6 text-center text-white shadow-lg sm:p-8">
+            <div className="pointer-events-none absolute -left-16 -top-16 h-48 w-48 rounded-full bg-sky-400/25 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-20 -right-16 h-56 w-56 rounded-full bg-indigo-400/25 blur-3xl" />
 
-            <p className="mt-2 text-4xl font-black tracking-tight text-blue-700 dark:text-blue-200 sm:text-5xl">
-              {formatNzDollar(totalAccumulated)}
-            </p>
-
-            <p className="mt-2 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              ≈ {brl.format(totalAccumulated * fixed.exchange_rate)}
-            </p>
-          </section>
-
-          {/* RESUMO DO MÊS */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
-            <div className="mb-3 flex items-center justify-between border-b border-zinc-200 pb-2 dark:border-zinc-800">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
-                Resumo do mês · {monthLabelNow}
-              </h2>
-              <span className="rounded-md bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-                {monthWeeks}/{calendarFridays} semanas
+            <div className="relative z-10 mx-auto max-w-lg">
+              <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-100 backdrop-blur-sm">
+                Economia acumulada · NZD
               </span>
-            </div>
 
-            <div className="grid grid-cols-3 gap-3 text-center">
-              <div>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Líquido</p>
-                <p className="mt-0.5 text-sm font-bold tabular-nums text-blue-600 dark:text-blue-400">
-                  {formatNzd(monthNet)}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Gastos</p>
-                <p className="mt-0.5 text-sm font-bold tabular-nums text-red-600 dark:text-red-400">
-                  {formatNzd(monthExpenses)}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Economia</p>
-                <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                  {formatNzd(monthSavings)}
-                </p>
+              <p className="mt-4 text-4xl font-black tracking-tight text-white sm:text-5xl">
+                {formatNzDollar(totalAccumulated)}
+              </p>
+
+              <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/20 px-4 py-1.5 text-xs font-semibold text-blue-50 backdrop-blur-sm">
+                <span>≈ {brl.format(totalAccumulated * fixed.exchange_rate)}</span>
+                <span className="text-blue-200/60">·</span>
+                <span className="text-blue-200/80">
+                  Cotação {fixed.exchange_rate.toFixed(2)}
+                </span>
               </div>
             </div>
           </section>
 
-          {/* ACERTOS REVOLUT MELHORADO */}
-          <section className="rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-50/80 to-white p-5 shadow-sm dark:from-indigo-950/40 dark:to-zinc-900/90">
-            <div className="flex items-center justify-between border-b border-indigo-500/20 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
-                  <Users className="h-5 w-5" />
-                </span>
+          {/* LINHA INFERIOR: RESUMO DO MÊS + ACERTOS REVOLUT */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            {/* RESUMO DO MÊS */}
+            <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90 lg:col-span-7">
+              <div className="mb-4 flex items-center justify-between gap-2 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
                 <div>
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                    Acertos com o grupo
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                    Resumo do mês
                   </h2>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Compensação automática via Revolut
+                  <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    {monthLabelNow}
+                  </p>
+                </div>
+
+                <span className="rounded-lg bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                  {monthWeeks}/{calendarFridays} semanas
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="rounded-xl border border-blue-500/20 bg-blue-50/70 p-3.5 text-center dark:bg-blue-950/30">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700/80 dark:text-blue-300/80">
+                    Líquido
+                  </p>
+                  <p className="mt-1 text-base font-bold tabular-nums text-blue-700 dark:text-blue-300 sm:text-lg">
+                    {formatNzd(monthNet)}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-red-500/20 bg-red-50/70 p-3.5 text-center dark:bg-red-950/30">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700/80 dark:text-red-300/80">
+                    Gastos
+                  </p>
+                  <p className="mt-1 text-base font-bold tabular-nums text-red-700 dark:text-red-400 sm:text-lg">
+                    {formatNzd(monthExpenses)}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-emerald-500/20 bg-emerald-50/70 p-3.5 text-center dark:bg-emerald-950/30">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700/80 dark:text-emerald-300/80">
+                    Economia
+                  </p>
+                  <p className="mt-1 text-base font-bold tabular-nums text-emerald-700 dark:text-emerald-300 sm:text-lg">
+                    {formatNzd(monthSavings)}
                   </p>
                 </div>
               </div>
-              <span
-                className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                  Math.abs(myGroupBalance) < 0.01
-                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                    : myGroupBalance > 0
-                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                    : "bg-red-500/15 text-red-700 dark:text-red-300"
-                }`}
-              >
-                {Math.abs(myGroupBalance) < 0.01
-                  ? "Tudo em dia"
-                  : myGroupBalance > 0
-                  ? "A receber"
-                  : "A pagar"}
-              </span>
-            </div>
+            </section>
 
-            <div className="mt-4 flex items-center justify-between gap-4">
+            {/* ACERTOS REVOLUT */}
+            <section className="flex flex-col justify-between rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-50/70 to-white p-5 shadow-sm dark:border-indigo-500/30 dark:from-indigo-950/40 dark:to-zinc-900/90 lg:col-span-5">
               <div>
-                <p
-                  className={`text-2xl font-black tabular-nums ${
-                    Math.abs(myGroupBalance) < 0.01
-                      ? "text-zinc-900 dark:text-zinc-100"
+                <div className="flex items-center justify-between border-b border-indigo-500/20 pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+                      <Users className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                        Acertos Revolut
+                      </h2>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Grupo de 3 pessoas
+                      </p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                      Math.abs(myGroupBalance) < 0.01
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : myGroupBalance > 0
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : "bg-red-500/15 text-red-700 dark:text-red-300"
+                    }`}
+                  >
+                    {Math.abs(myGroupBalance) < 0.01
+                      ? "Tudo em dia"
                       : myGroupBalance > 0
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-red-600 dark:text-red-400"
-                  }`}
-                >
-                  {Math.abs(myGroupBalance) < 0.01
-                    ? formatNzd(0)
-                    : myGroupBalance > 0
-                    ? `+${formatNzd(myGroupBalance)}`
-                    : `-${formatNzd(Math.abs(myGroupBalance))}`}
-                </p>
-                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                  {Math.abs(myGroupBalance) < 0.01
-                    ? "Nenhuma pendência entre vocês."
-                    : myGroupBalance > 0
-                    ? "Seus amigos te devem essa quantia."
-                    : "Você deve essa quantia aos seus amigos."}
-                </p>
+                      ? "A receber"
+                      : "A pagar"}
+                  </span>
+                </div>
+
+                <div className="mt-4">
+                  {Math.abs(myGroupBalance) < 0.01 ? (
+                    <div className="flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3.5 py-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-sm font-bold text-emerald-600 dark:text-emerald-300">
+                        ✓
+                      </span>
+                      <p className="text-xs font-medium text-emerald-800 dark:text-emerald-200">
+                        Nenhuma pendência entre vocês. As contas do grupo estão zeradas.
+                      </p>
+                    </div>
+                  ) : (
+                    <div>
+                      <p
+                        className={`text-2xl font-black tabular-nums ${
+                          myGroupBalance > 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-red-600 dark:text-red-400"
+                        }`}
+                      >
+                        {myGroupBalance > 0
+                          ? `+${formatNzd(myGroupBalance)}`
+                          : `-${formatNzd(Math.abs(myGroupBalance))}`}
+                      </p>
+                      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                        {myGroupBalance > 0
+                          ? "Seus amigos te devem essa quantia."
+                          : "Você deve essa quantia aos seus amigos."}
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <button
                 type="button"
                 onClick={() => setView("wallet")}
-                className="shrink-0 rounded-xl border border-indigo-500/40 bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500"
+                className="mt-4 flex h-10 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500"
               >
-                Abrir acerto →
+                Abrir acerto no Revolut →
               </button>
-            </div>
-          </section>
+            </section>
+          </div>
         </div>
       )}
 
