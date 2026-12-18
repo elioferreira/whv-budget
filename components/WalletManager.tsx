@@ -45,14 +45,11 @@ type WalletItem = {
   id: string;
   name: string;
   category: BrCategory;
-  amount: number; // em R$ BRL
+  amount: number;
   created_at: string;
 };
 
-const brlFmt = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-});
+const brlFmt = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const formatBrl = (v: number) => brlFmt.format(Number(v) || 0);
 const numberBR = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatNzd = (v: number) => `$${numberBR.format(Number(v) || 0)}`;
@@ -174,16 +171,15 @@ export default function WalletManager({
     }, 0);
   }, [items, cdiAnnual]);
 
-  // Mensagem motivacional por meta ou a cada R$ 10 mil
   const motivationMessage = useMemo(() => {
     if (totalWalletBrl <= 0) return null;
     if (goalValue > 0 && totalWalletBrl >= goalValue) {
       return "🎉 Parabéns! Você atingiu sua meta de investimentos!";
     }
     const tens = Math.floor(totalWalletBrl / 10000);
-    if (tens >= 5) return `🚀 Incrível! Você já passou de R$ ${tens * 10} mil investidos!`;
-    if (tens >= 3) return `🔥 Mais de R$ ${tens * 10} mil rendendo! Continue assim!`;
-    if (tens >= 1) return `✨ Você já passou de R$ ${tens * 10} mil acumulados no Brasil!`;
+    if (tens >= 1) {
+      return `✨ Você já passou de R$ ${tens * 10} mil acumulados no Brasil!`;
+    }
     return null;
   }, [totalWalletBrl, goalValue]);
 
@@ -202,20 +198,27 @@ export default function WalletManager({
     return map;
   }, [items]);
 
-  // Acerto Revolut (mantido de forma compacta)
+  // ================= ACERTO REVOLUT (CORRIGIDO: ignora settled) =================
   const groupBalances = useMemo(() => {
     const bal: Record<string, number> = {};
     members.forEach((m) => (bal[m.id] = 0));
+
     expenses.forEach((ex) => {
+      if (ex.settled) return; // <-- não conta dívidas já acertadas!
       if (!ex.split_with || ex.split_with.length === 0) return;
       const participants = Array.from(new Set([ex.paid_by, ...ex.split_with]));
       if (participants.length < 2) return;
       const share = Number(ex.amount) / participants.length;
+
       participants.forEach((pid) => {
-        if (pid === ex.paid_by) bal[pid] = (bal[pid] ?? 0) + share * (participants.length - 1);
-        else bal[pid] = (bal[pid] ?? 0) - share;
+        if (pid === ex.paid_by) {
+          bal[pid] = (bal[pid] ?? 0) + share * (participants.length - 1);
+        } else {
+          bal[pid] = (bal[pid] ?? 0) - share;
+        }
       });
     });
+
     return bal;
   }, [members, expenses]);
 
@@ -289,7 +292,7 @@ export default function WalletManager({
   async function settleBetween(creditorId: string, debtorId: string, amount: number) {
     try {
       for (const ex of expenses) {
-        if (!ex.split_with?.length) continue;
+        if (ex.settled || !ex.split_with?.length) continue;
         if (ex.paid_by === creditorId && ex.split_with.includes(debtorId)) {
           await supabase.from("quick_expenses").update({ settled: true }).eq("id", ex.id);
         }
@@ -332,8 +335,156 @@ export default function WalletManager({
   });
 
   return (
-    <div className="space-y-5 pb-28">
-      {/* CARTEIRA BRASIL + SIMULAÇÃO */}
+    <div className="space-y-5 pb-32">
+      {/* 1. GRUPO REVOLUT — ACERTO CONSOLIDADO (AGORA NO TOPO) */}
+      <section className="rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-50/80 to-white p-5 shadow-sm dark:from-indigo-950/40 dark:to-zinc-900/90">
+        <div className="flex items-center justify-between border-b border-indigo-500/20 pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+              <Users className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                Grupo Revolut — Acerto Consolidado
+              </h2>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Saldo líquido entre os {Math.max(members.length, 1)} participantes
+              </p>
+            </div>
+          </div>
+
+          <span
+            className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+              Math.abs(myGroupBalance) < 0.01
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                : myGroupBalance > 0
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                : "bg-red-500/15 text-red-700 dark:text-red-300"
+            }`}
+          >
+            {Math.abs(myGroupBalance) < 0.01
+              ? "Tudo em dia"
+              : myGroupBalance > 0
+              ? `+${formatNzd(myGroupBalance)} a receber`
+              : `-${formatNzd(Math.abs(myGroupBalance))} a pagar`}
+          </span>
+        </div>
+
+        {/* Membros + revtags + saldo individual */}
+        <div className="mt-4 space-y-2">
+          {members.map((m) => {
+            const bal = groupBalances[m.id] ?? 0;
+            return (
+              <div
+                key={m.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white/80 px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/50"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                    {m.name.charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      {m.name} {m.id === userId ? "(Você)" : ""}
+                    </p>
+                    <p
+                      className={`text-[11px] font-semibold ${
+                        Math.abs(bal) < 0.01
+                          ? "text-zinc-500"
+                          : bal > 0
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-red-600 dark:text-red-400"
+                      }`}
+                    >
+                      {Math.abs(bal) < 0.01
+                        ? "Zerado"
+                        : bal > 0
+                        ? `+${formatNzd(bal)} a receber`
+                        : `-${formatNzd(Math.abs(bal))} a pagar`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="@revtag"
+                    value={revTags[m.id] ?? ""}
+                    onChange={(e) =>
+                      setRevTags((p) => ({ ...p, [m.id]: e.target.value }))
+                    }
+                    className="w-[115px] rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900 placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => saveRevTag(m.id)}
+                    className="rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-500"
+                  >
+                    Salvar
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Transferências para zerar */}
+        <div className="mt-4">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-indigo-700/80 dark:text-indigo-300/80">
+            Transferências sugeridas para zerar
+          </p>
+
+          {settlements.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-zinc-300 px-3 py-4 text-center text-xs text-zinc-500 dark:border-zinc-800">
+              Nenhuma pendência no grupo.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {settlements.map((s, idx) => {
+                const tag = revTags[s.to] || "@revtag";
+                return (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/60"
+                  >
+                    <div className="text-xs">
+                      <p className="font-semibold text-zinc-900 dark:text-zinc-100">
+                        {memberName(s.from)} → {memberName(s.to)}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        {formatNzd(s.amount)} · Revolut: {tag}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(`${tag} ${s.amount.toFixed(2)}`, `${idx}-copy`)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                      >
+                        {copiedId === `${idx}-copy` ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-500" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        Copiar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => settleBetween(s.to, s.from, s.amount)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-2.5 text-[11px] font-semibold text-white hover:bg-indigo-500"
+                      >
+                        Acertado
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 2. INVESTIMENTOS BRASIL (CDI) */}
       <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-50 to-white p-5 shadow-sm dark:from-emerald-950/40 dark:to-zinc-900/90">
         <div className="flex items-center justify-between border-b border-emerald-500/30 pb-2.5">
           <div className="flex items-center gap-2">
@@ -412,7 +563,6 @@ export default function WalletManager({
           </div>
         </div>
 
-        {/* Simulador de CDI */}
         <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white/80 px-3.5 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950/50">
           <span className="text-zinc-600 dark:text-zinc-300">
             Taxa CDI anual estimada (%)
@@ -444,7 +594,7 @@ export default function WalletManager({
         </div>
       </section>
 
-      {/* ADICIONAR INVESTIMENTO */}
+      {/* 3. ADICIONAR INVESTIMENTO */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90 sm:p-5">
         <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
           Adicionar investimento (R$)
@@ -503,7 +653,7 @@ export default function WalletManager({
         </div>
       </section>
 
-      {/* LISTA DE INVESTIMENTOS */}
+      {/* 4. LISTA DE INVESTIMENTOS */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90 sm:p-5">
         <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
           Meus investimentos ({items.length})
@@ -555,119 +705,6 @@ export default function WalletManager({
             })}
           </div>
         )}
-      </section>
-
-      {/* ACERTO REVOLUT DO GRUPO */}
-      <section className="rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-50 to-white p-5 shadow-sm dark:from-indigo-950/40 dark:to-zinc-900/90">
-        <div className="flex items-center justify-between border-b border-indigo-500/30 pb-2.5">
-          <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-indigo-700 dark:text-indigo-300" />
-            <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-              Grupo Revolut — Acerto Consolidado
-            </h2>
-          </div>
-          <span
-            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-              Math.abs(myGroupBalance) < 0.01
-                ? "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-                : myGroupBalance > 0
-                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                : "bg-red-500/15 text-red-700 dark:text-red-300"
-            }`}
-          >
-            {Math.abs(myGroupBalance) < 0.01
-              ? "Tudo em dia"
-              : myGroupBalance > 0
-              ? `Você tem +${formatNzd(myGroupBalance)} a receber`
-              : `Você deve ${formatNzd(Math.abs(myGroupBalance))}`}
-          </span>
-        </div>
-
-        <div className="mt-4 space-y-2">
-          {members.map((m) => (
-            <div
-              key={m.id}
-              className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white/80 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950/50"
-            >
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                  {m.name} {m.id === userId ? "(Você)" : ""}
-                </p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{m.email}</p>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="text"
-                  placeholder="@revtag"
-                  value={revTags[m.id] ?? ""}
-                  onChange={(e) => setRevTags((p) => ({ ...p, [m.id]: e.target.value }))}
-                  className="w-[115px] rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900 placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-                />
-                <button
-                  type="button"
-                  onClick={() => saveRevTag(m.id)}
-                  className="rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-500"
-                >
-                  Salvar
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-4">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-indigo-700/80 dark:text-indigo-300/80">
-            Transferências para zerar o grupo
-          </p>
-
-          {settlements.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-zinc-300 px-3 py-4 text-center text-xs text-zinc-500 dark:border-zinc-800">
-              Nenhuma pendência no grupo.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {settlements.map((s, idx) => {
-                const tag = revTags[s.to] || "@revtag";
-                return (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/60"
-                  >
-                    <div className="text-xs">
-                      <p className="font-semibold text-zinc-900 dark:text-zinc-100">
-                        {memberName(s.from)} → {memberName(s.to)}
-                      </p>
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                        Revolut: {tag}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => copyToClipboard(`${tag} ${s.amount.toFixed(2)}`, `${idx}-copy`)}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                      >
-                        {copiedId === `${idx}-copy` ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-500" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" />
-                        )}
-                        Copiar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => settleBetween(s.to, s.from, s.amount)}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-2.5 text-[11px] font-semibold text-white hover:bg-indigo-500"
-                      >
-                        Acertado
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
       </section>
     </div>
   );

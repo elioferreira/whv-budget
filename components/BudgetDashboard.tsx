@@ -9,6 +9,7 @@ import {
   Moon,
   MoreHorizontal,
   Users,
+  Target,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -49,12 +50,7 @@ type ExpenseDraft = Record<
 >;
 
 const EMPTY_DRAFT: ExpenseDraft = {
-  fuel: 0,
-  camping: 0,
-  food: 0,
-  internet: 0,
-  leisure: 0,
-  contingencies: 0,
+  fuel: 0, camping: 0, food: 0, internet: 0, leisure: 0, contingencies: 0,
 };
 
 type Snapshot = {
@@ -186,7 +182,7 @@ function computeRowsFrozen(
   return rows;
 }
 
-function AnimatedTitle({ isHeader = false }: { isHeader?: boolean }) {
+function AnimatedTitle() {
   const fullText = "WHV Finance";
   const [visibleCount, setVisibleCount] = useState(0);
 
@@ -201,22 +197,11 @@ function AnimatedTitle({ isHeader = false }: { isHeader?: boolean }) {
     return () => clearInterval(timer);
   }, []);
 
-  if (isHeader) {
-    return (
-      <span className="inline-block text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-2xl">
-        {fullText.slice(0, visibleCount)}
-        {visibleCount < fullText.length && (
-          <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-sky-500 align-middle" />
-        )}
-      </span>
-    );
-  }
-
   return (
-    <span className="inline-block text-2xl font-black tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-4xl">
+    <span className="inline-block text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-2xl">
       {fullText.slice(0, visibleCount)}
       {visibleCount < fullText.length && (
-        <span className="ml-0.5 inline-block h-6 w-1.5 animate-pulse bg-sky-400 align-middle" />
+        <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-sky-500 align-middle" />
       )}
     </span>
   );
@@ -271,6 +256,9 @@ export default function BudgetDashboard({
     fuel: 0, camping: 0, food: 0, internet: 0, leisure: 0, contingencies: 0,
   });
 
+  // Meta da Início (NZD)
+  const [homeGoalText, setHomeGoalText] = useState("15000");
+
   const [fixed, setFixed] = useState<FixedData>(DEFAULT_FIXED);
   const [entries, setEntries] = useState<Record<string, MonthEntry>>({});
   const [selectedMonth, setSelectedMonth] = useState<string>("2027-09");
@@ -286,7 +274,9 @@ export default function BudgetDashboard({
   useEffect(() => {
     const saved = localStorage.getItem("whv:theme");
     if (saved === "light" || saved === "dark") setTheme(saved);
-  }, []);
+    const savedGoal = localStorage.getItem(`whv:home_goal_nzd:${userId}`);
+    if (savedGoal) setHomeGoalText(savedGoal);
+  }, [userId]);
 
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
@@ -301,6 +291,14 @@ export default function BudgetDashboard({
       root.classList.add("light");
     }
     setMenuOpen(false);
+  }
+
+  function updateHomeGoal(val: string) {
+    const cleaned = val.replace(/[^0-9.,]/g, "");
+    setHomeGoalText(cleaned);
+    try {
+      localStorage.setItem(`whv:home_goal_nzd:${userId}`, cleaned);
+    } catch {}
   }
 
   async function refreshQuickExpenses() {
@@ -335,12 +333,16 @@ export default function BudgetDashboard({
 
         if (profs) {
           setMembers(
-            profs.map((p) => ({
-              id: String(p.id),
-              name: (p.email as string)?.split("@")[0] || "Amigo",
-              email: String(p.email ?? ""),
-              revtag: p.revtag ? String(p.revtag) : null,
-            }))
+            profs.map((p) => {
+              const raw = (p.email as string)?.split("@")[0] || "Amigo";
+              const name = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+              return {
+                id: String(p.id),
+                name,
+                email: String(p.email ?? ""),
+                revtag: p.revtag ? String(p.revtag) : null,
+              };
+            })
           );
         }
 
@@ -736,10 +738,16 @@ export default function BudgetDashboard({
   const monthSavings = selectedRow?.savings ?? 0;
   const monthWeeks = currentEntry.weeks ?? 0;
 
+  const homeGoalValue = parseNumber(homeGoalText);
+  const homeGoalProgress =
+    homeGoalValue > 0 ? Math.min(100, (totalAccumulated / homeGoalValue) * 100) : 0;
+  const homeGoalRemaining = Math.max(0, homeGoalValue - totalAccumulated);
+
   const myGroupBalance = useMemo(() => {
     const bal: Record<string, number> = {};
     members.forEach((m) => (bal[m.id] = 0));
     quickExpenses.forEach((ex) => {
+      if (ex.settled) return;
       if (!ex.split_with || ex.split_with.length === 0) return;
       const participants = Array.from(new Set([ex.paid_by, ...ex.split_with]));
       if (participants.length < 2) return;
@@ -766,7 +774,7 @@ export default function BudgetDashboard({
           </div>
           <div>
             <div className="min-h-[28px] sm:min-h-[32px]">
-              <AnimatedTitle isHeader />
+              <AnimatedTitle />
             </div>
             <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
               New Zealand • 2027/2028
@@ -839,7 +847,7 @@ export default function BudgetDashboard({
         </div>
       </header>
 
-      {/* TOAST CENTRALIZADO */}
+      {/* TOAST */}
       {savingMsg && (
         <div
           role="status"
@@ -856,8 +864,8 @@ export default function BudgetDashboard({
       {/* TELA INÍCIO */}
       {view === "home" && (
         <div className="space-y-5">
-          {/* HERO AZUL COM SALDO CENTRALIZADO */}
-          <section className="relative overflow-hidden rounded-3xl border border-blue-500/30 bg-gradient-to-b from-blue-50 via-sky-50 to-white p-6 text-center shadow-sm dark:border-blue-500/30 dark:from-blue-950/60 dark:via-sky-950/30 dark:to-zinc-900/90 sm:p-8">
+          {/* ECONOMIA ACUMULADA — MESMO FORMATO/COR DE GANHOS SEMANAIS */}
+          <section className="rounded-2xl border border-blue-500/30 bg-gradient-to-b from-blue-50 to-white p-6 text-center shadow-sm dark:border-blue-500/30 dark:from-blue-950/50 dark:to-zinc-900/90">
             <p className="text-xs font-bold uppercase tracking-wider text-blue-700/80 dark:text-blue-300/80">
               Economia acumulada · NZD
             </p>
@@ -867,111 +875,187 @@ export default function BudgetDashboard({
             </p>
 
             <p className="mt-2 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              ≈ {brl.format(totalAccumulated * fixed.exchange_rate)}
+              ≈ {brl.format(totalAccumulated * fixed.exchange_rate)} · Cotação {fixed.exchange_rate.toFixed(2)}
             </p>
           </section>
 
-          {/* RESUMO DO MÊS */}
+          {/* NOVO CARD: META DE VALORES */}
           <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
-            <div className="mb-3 flex items-center justify-between border-b border-zinc-200 pb-2 dark:border-zinc-800">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
-                Resumo do mês · {monthLabelNow}
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
+              <div className="flex items-center gap-2">
+                <Target className="h-4 w-4 text-sky-500" />
+                <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                  Meta de valores (NZD)
+                </h2>
+              </div>
               <span className="rounded-md bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-                {monthWeeks}/{calendarFridays} semanas
+                {homeGoalValue > 0 ? `${homeGoalProgress.toFixed(0)}%` : "Sem meta"}
               </span>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="mt-3 grid grid-cols-1 items-center gap-3 sm:grid-cols-3">
               <div>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Líquido</p>
-                <p className="mt-0.5 text-sm font-bold tabular-nums text-blue-600 dark:text-blue-400">
-                  {formatNzd(monthNet)}
-                </p>
+                <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Definir meta (NZ$)
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="Ex.: 15000"
+                  value={homeGoalText}
+                  onChange={(e) => updateHomeGoal(e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-right text-sm font-bold tabular-nums text-zinc-900 focus:border-sky-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100"
+                />
               </div>
-              <div>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Gastos</p>
-                <p className="mt-0.5 text-sm font-bold tabular-nums text-red-600 dark:text-red-400">
-                  {formatNzd(monthExpenses)}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Economia</p>
-                <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                  {formatNzd(monthSavings)}
+
+              <div className="sm:col-span-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-zinc-500 dark:text-zinc-400">Progresso</span>
+                  <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                    {formatNzDollar(totalAccumulated)} / {formatNzDollar(homeGoalValue)}
+                  </span>
+                </div>
+                <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-blue-500 to-sky-400 transition-all"
+                    style={{ width: `${homeGoalProgress}%` }}
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {homeGoalValue > 0
+                    ? homeGoalRemaining > 0
+                      ? `Faltam ${formatNzDollar(homeGoalRemaining)} para bater a meta`
+                      : "Meta atingida! 🎉"
+                    : "Defina uma meta em NZD para acompanhar."}
                 </p>
               </div>
             </div>
           </section>
 
-          {/* ACERTOS REVOLUT MELHORADO */}
-          <section className="rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-50/80 to-white p-5 shadow-sm dark:from-indigo-950/40 dark:to-zinc-900/90">
-            <div className="flex items-center justify-between border-b border-indigo-500/20 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
-                  <Users className="h-5 w-5" />
-                </span>
+          {/* RESUMO DO MÊS + ACERTOS REVOLUT */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90 lg:col-span-7">
+              <div className="mb-4 flex items-center justify-between gap-2 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
                 <div>
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                    Acertos com o grupo
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+                    Resumo do mês
                   </h2>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Compensação automática via Revolut
+                  <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    {monthLabelNow}
+                  </p>
+                </div>
+
+                <span className="rounded-lg bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                  {monthWeeks}/{calendarFridays} semanas
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="rounded-xl border border-blue-500/20 bg-blue-50/70 p-3.5 text-center dark:bg-blue-950/30">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700/80 dark:text-blue-300/80">
+                    Líquido
+                  </p>
+                  <p className="mt-1 text-base font-bold tabular-nums text-blue-700 dark:text-blue-300 sm:text-lg">
+                    {formatNzd(monthNet)}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-red-500/20 bg-red-50/70 p-3.5 text-center dark:bg-red-950/30">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700/80 dark:text-red-300/80">
+                    Gastos
+                  </p>
+                  <p className="mt-1 text-base font-bold tabular-nums text-red-700 dark:text-red-400 sm:text-lg">
+                    {formatNzd(monthExpenses)}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-emerald-500/20 bg-emerald-50/70 p-3.5 text-center dark:bg-emerald-950/30">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700/80 dark:text-emerald-300/80">
+                    Economia
+                  </p>
+                  <p className="mt-1 text-base font-bold tabular-nums text-emerald-700 dark:text-emerald-300 sm:text-lg">
+                    {formatNzd(monthSavings)}
                   </p>
                 </div>
               </div>
-              <span
-                className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                  Math.abs(myGroupBalance) < 0.01
-                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                    : myGroupBalance > 0
-                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                    : "bg-red-500/15 text-red-700 dark:text-red-300"
-                }`}
-              >
-                {Math.abs(myGroupBalance) < 0.01
-                  ? "Tudo em dia"
-                  : myGroupBalance > 0
-                  ? "A receber"
-                  : "A pagar"}
-              </span>
-            </div>
+            </section>
 
-            <div className="mt-4 flex items-center justify-between gap-4">
+            <section className="flex flex-col justify-between rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-50/70 to-white p-5 shadow-sm dark:border-indigo-500/30 dark:from-indigo-950/40 dark:to-zinc-900/90 lg:col-span-5">
               <div>
-                <p
-                  className={`text-2xl font-black tabular-nums ${
-                    Math.abs(myGroupBalance) < 0.01
-                      ? "text-zinc-900 dark:text-zinc-100"
+                <div className="flex items-center justify-between border-b border-indigo-500/20 pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+                      <Users className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                        Acertos Revolut
+                      </h2>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Grupo de {Math.max(members.length, 1)} pessoas
+                      </p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                      Math.abs(myGroupBalance) < 0.01
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : myGroupBalance > 0
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : "bg-red-500/15 text-red-700 dark:text-red-300"
+                    }`}
+                  >
+                    {Math.abs(myGroupBalance) < 0.01
+                      ? "Tudo em dia"
                       : myGroupBalance > 0
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-red-600 dark:text-red-400"
-                  }`}
-                >
-                  {Math.abs(myGroupBalance) < 0.01
-                    ? formatNzd(0)
-                    : myGroupBalance > 0
-                    ? `+${formatNzd(myGroupBalance)}`
-                    : `-${formatNzd(Math.abs(myGroupBalance))}`}
-                </p>
-                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                  {Math.abs(myGroupBalance) < 0.01
-                    ? "Nenhuma pendência entre vocês."
-                    : myGroupBalance > 0
-                    ? "Seus amigos te devem essa quantia."
-                    : "Você deve essa quantia aos seus amigos."}
-                </p>
+                      ? "A receber"
+                      : "A pagar"}
+                  </span>
+                </div>
+
+                <div className="mt-4">
+                  {Math.abs(myGroupBalance) < 0.01 ? (
+                    <div className="flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3.5 py-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-sm font-bold text-emerald-600 dark:text-emerald-300">
+                        ✓
+                      </span>
+                      <p className="text-xs font-medium text-emerald-800 dark:text-emerald-200">
+                        Nenhuma pendência entre vocês. As contas do grupo estão zeradas.
+                      </p>
+                    </div>
+                  ) : (
+                    <div>
+                      <p
+                        className={`text-2xl font-black tabular-nums ${
+                          myGroupBalance > 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-red-600 dark:text-red-400"
+                        }`}
+                      >
+                        {myGroupBalance > 0
+                          ? `+${formatNzd(myGroupBalance)}`
+                          : `-${formatNzd(Math.abs(myGroupBalance))}`}
+                      </p>
+                      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                        {myGroupBalance > 0
+                          ? "Seus amigos te devem essa quantia."
+                          : "Você deve essa quantia aos seus amigos."}
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <button
                 type="button"
                 onClick={() => setView("wallet")}
-                className="shrink-0 rounded-xl border border-indigo-500/40 bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500"
+                className="mt-4 flex h-10 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500"
               >
-                Abrir acerto →
+                Abrir acerto no Revolut →
               </button>
-            </div>
-          </section>
+            </section>
+          </div>
         </div>
       )}
 
