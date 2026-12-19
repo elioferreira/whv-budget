@@ -11,7 +11,6 @@ import {
   Users,
   Wallet,
   CalendarDays,
-  TrendingUp,
   Check,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -25,6 +24,7 @@ import BottomToolbar, { type AppView } from "@/components/BottomToolbar";
 import QuickExpenseLogger from "@/components/QuickExpenseLogger";
 import ChartsAndSummary from "@/components/ChartsAndSummary";
 import WalletManager from "@/components/WalletManager";
+import YieldTracker from "@/components/YieldTracker";
 
 const DEFAULT_FIXED: FixedData = {
   hourly_rate: 23.95,
@@ -53,12 +53,7 @@ type ExpenseDraft = Record<
 >;
 
 const EMPTY_DRAFT: ExpenseDraft = {
-  fuel: 0,
-  camping: 0,
-  food: 0,
-  internet: 0,
-  leisure: 0,
-  contingencies: 0,
+  fuel: 0, camping: 0, food: 0, internet: 0, leisure: 0, contingencies: 0,
 };
 
 type Snapshot = {
@@ -78,6 +73,16 @@ const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" 
 
 const inputClass =
   "w-full rounded-lg border border-zinc-700/80 bg-zinc-950/70 px-3 py-1.5 text-right text-sm font-medium tabular-nums text-zinc-100 shadow-inner transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20";
+
+function resolveMemberName(email?: string | null, fullName?: string | null) {
+  if (fullName && fullName.trim()) return fullName.trim();
+  const e = (email || "").toLowerCase();
+  if (e.includes("elielton")) return "Elielton";
+  if (e.includes("kamille")) return "Kamille";
+  if (e.includes("ygor")) return "Ygor";
+  const raw = e.split("@")[0] || "Amigo";
+  return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+}
 
 function parseNumber(str: string): number {
   const cleaned = str.replace(",", ".").replace(/[^0-9.-]/g, "");
@@ -264,7 +269,6 @@ export default function BudgetDashboard({
   const [lastWeekTotals, setLastWeekTotals] = useState<Record<QuickCategoryKey, number>>({
     fuel: 0, camping: 0, food: 0, internet: 0, leisure: 0, contingencies: 0,
   });
-  const [cdiAnnualPct, setCdiAnnualPct] = useState(13.65);
 
   const [fixed, setFixed] = useState<FixedData>(DEFAULT_FIXED);
   const [entries, setEntries] = useState<Record<string, MonthEntry>>({});
@@ -281,13 +285,6 @@ export default function BudgetDashboard({
   useEffect(() => {
     const saved = localStorage.getItem("whv:theme");
     if (saved === "light" || saved === "dark") setTheme(saved);
-    try {
-      const savedCdi = localStorage.getItem("whv:wallet_cdi");
-      if (savedCdi) {
-        const v = parseNumber(savedCdi);
-        if (v > 0) setCdiAnnualPct(v);
-      }
-    } catch {}
   }, []);
 
   function toggleTheme() {
@@ -331,22 +328,18 @@ export default function BudgetDashboard({
     async function loadMembersAndExpenses() {
       try {
         const [{ data: profs }, { data: qExp }] = await Promise.all([
-          supabase.from("profiles").select("id, email, revtag"),
+          supabase.from("profiles").select("*"),
           supabase.from("quick_expenses").select("*").order("created_at", { ascending: false }),
         ]);
 
         if (profs) {
           setMembers(
-            profs.map((p) => {
-              const raw = (p.email as string)?.split("@")[0] || "Amigo";
-              const name = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
-              return {
-                id: String(p.id),
-                name,
-                email: String(p.email ?? ""),
-                revtag: p.revtag ? String(p.revtag) : null,
-              };
-            })
+            profs.map((p) => ({
+              id: String(p.id),
+              name: resolveMemberName(p.email as string, p.full_name as string | undefined),
+              email: String(p.email ?? ""),
+              revtag: p.revtag ? String(p.revtag) : null,
+            }))
           );
         }
 
@@ -752,13 +745,6 @@ export default function BudgetDashboard({
   const monthSavings = selectedRow?.savings ?? 0;
   const monthWeeks = currentEntry.weeks ?? 0;
 
-  // Rendimento estimado (CDI)
-  const totalBrl = totalAccumulated * fixed.exchange_rate;
-  const yield100 = totalBrl * (cdiAnnualPct / 100);
-  const yield120 = yield100 * 1.2;
-  const monthly100 = yield100 / 12;
-  const monthly120 = yield120 / 12;
-
   if (loading) {
     return <p className="p-6 text-sm text-zinc-500">Carregando orçamento...</p>;
   }
@@ -781,7 +767,6 @@ export default function BudgetDashboard({
           </div>
         </div>
 
-        {/* PÍLULA "OLÁ, NOME" COMO MENU */}
         <div className="relative z-[70]">
           <button
             type="button"
@@ -793,10 +778,7 @@ export default function BudgetDashboard({
 
           {menuOpen && (
             <>
-              <div
-                className="fixed inset-0 z-[80]"
-                onClick={() => setMenuOpen(false)}
-              />
+              <div className="fixed inset-0 z-[80]" onClick={() => setMenuOpen(false)} />
               <div className="absolute right-0 top-full z-[100] mt-2 w-56 overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 p-1.5 shadow-2xl">
                 <div className="border-b border-zinc-800 px-3 py-2">
                   <p className="text-xs font-bold text-zinc-100">Olá, {displayName}</p>
@@ -864,8 +846,8 @@ export default function BudgetDashboard({
       {/* TELA INÍCIO */}
       {view === "home" && (
         <div className="space-y-5">
-          {/* ECONOMIA ACUMULADA — MAIS CENTRALIZADA */}
-          <section className="flex flex-col items-center justify-center px-4 pt-12 pb-4 text-center">
+          {/* ECONOMIA ACUMULADA */}
+          <section className="flex flex-col items-center justify-center px-4 pt-10 pb-2 text-center">
             <p className="text-xs font-semibold text-zinc-400">
               Economia acumulada · NZD
             </p>
@@ -877,16 +859,11 @@ export default function BudgetDashboard({
             </p>
           </section>
 
-          {/* DOTS ESTILO REVOLUT + ESPAÇO PARA BAIXO */}
-          <div className="flex items-center justify-center gap-1.5 py-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-white" />
-            <span className="h-1.5 w-1.5 rounded-full bg-white/30" />
-            <span className="h-1.5 w-1.5 rounded-full bg-white/30" />
-            <span className="h-1.5 w-1.5 rounded-full bg-white/30" />
-          </div>
+          {/* ESPAÇAMENTO MANTIDO, SEM PONTINHOS */}
+          <div className="h-6" />
 
-          {/* 3 BOTÕES REDONDOS MAIS ABAIXO */}
-          <div className="mx-auto grid max-w-xs grid-cols-3 gap-3 pt-4 pb-2">
+          {/* 3 BOTÕES REDONDOS */}
+          <div className="mx-auto grid max-w-xs grid-cols-3 gap-3 pb-2">
             <button
               type="button"
               onClick={() => {
@@ -927,7 +904,7 @@ export default function BudgetDashboard({
             </button>
           </div>
 
-          {/* RESUMO DO MÊS COM PALETA COLORIDA */}
+          {/* RESUMO DO MÊS */}
           <section className="rounded-2xl border border-sky-500/30 bg-gradient-to-b from-sky-950/40 to-zinc-900/90 p-4 shadow-sm">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 items-center justify-center rounded-full border border-sky-500/30 bg-sky-500/15 text-sky-300">
@@ -963,51 +940,12 @@ export default function BudgetDashboard({
             </div>
           </section>
 
-          {/* RENDIMENTO ESTIMADO COM PALETA COLORIDA */}
-          <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/40 to-zinc-900/90 p-4 shadow-sm">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
-                  <TrendingUp className="h-4 w-4" />
-                </span>
-                <div>
-                  <p className="text-sm font-bold text-white">Rendimento estimado</p>
-                  <p className="text-[11px] text-emerald-200/60">
-                    {brl.format(totalBrl)} no CDI · {cdiAnnualPct.toFixed(2).replace(".", ",")}% a.a.
-                  </p>
-                </div>
-              </div>
-              <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
-                CDI
-              </span>
-            </div>
-
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3">
-                <p className="text-[11px] text-emerald-200/70">100% do CDI</p>
-                <p className="mt-1 text-lg font-bold tabular-nums text-emerald-400">
-                  +{brl.format(yield100)}
-                </p>
-                <p className="text-[10px] text-zinc-400">
-                  em 12 meses · ~{brl.format(monthly100)}/mês
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-teal-500/20 bg-teal-500/10 p-3">
-                <p className="text-[11px] text-teal-200/70">120% do CDI</p>
-                <p className="mt-1 text-lg font-bold tabular-nums text-teal-300">
-                  +{brl.format(yield120)}
-                </p>
-                <p className="text-[10px] text-zinc-400">
-                  em 12 meses · ~{brl.format(monthly120)}/mês
-                </p>
-              </div>
-            </div>
-
-            <p className="mt-3 text-[10px] leading-snug text-zinc-500">
-              Estimativa bruta, antes de IR, com o CDI de {cdiAnnualPct.toFixed(2).replace(".", ",")}% a.a. constante.
-            </p>
-          </section>
+          {/* RENDIMENTO CDB */}
+          <YieldTracker
+            userId={userId}
+            exchangeRate={fixed.exchange_rate}
+            onExchangeRateChange={(v) => saveFixedField("exchange_rate", v)}
+          />
         </div>
       )}
 

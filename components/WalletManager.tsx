@@ -344,12 +344,12 @@ export default function WalletManager({
               <Users className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                Grupo Revolut — Acerto Consolidado
-              </h2>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Saldo líquido entre os {Math.max(members.length, 1)} participantes
-              </p>
+             <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+  Acerto do grupo
+</h2>
+<p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+  Saldo líquido entre os participantes
+</p>
             </div>
           </div>
 
