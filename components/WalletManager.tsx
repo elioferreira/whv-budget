@@ -81,12 +81,22 @@ export default function WalletManager({
 
   const cdbStorageKey = `whv:cdb_investments:${userId}`;
   const cdiStorageKey = "whv:cdi_annual";
+  const revTagsStorageKey = "whv:revtags";
 
   useEffect(() => {
+    let savedTags: Record<string, string> = {};
+    try {
+      const raw = localStorage.getItem(revTagsStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") savedTags = parsed;
+      }
+    } catch {}
+
     setRevTags((prev) => {
-      const next = { ...prev };
+      const next: Record<string, string> = { ...savedTags, ...prev };
       members.forEach((m) => {
-        if (next[m.id] === undefined && m.revtag) next[m.id] = m.revtag;
+        if (m.revtag && !next[m.id]) next[m.id] = m.revtag;
       });
       return next;
     });
@@ -221,12 +231,15 @@ export default function WalletManager({
 
   async function saveRevTag(memberId: string) {
     const tag = (revTags[memberId] ?? "").trim();
+    const next = { ...revTags, [memberId]: tag };
+    setRevTags(next);
+    try {
+      localStorage.setItem(revTagsStorageKey, JSON.stringify(next));
+    } catch {}
     try {
       await supabase.from("profiles").update({ revtag: tag }).eq("id", memberId);
-      onToast("Revtag salvo!");
-    } catch {
-      onToast("Não foi possível salvar o revtag.", true);
-    }
+    } catch {}
+    onToast("Revtag salvo!");
   }
 
   async function settleBetween(creditorId: string, debtorId: string, amount: number) {

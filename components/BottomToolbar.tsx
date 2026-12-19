@@ -29,7 +29,7 @@ export default function BottomToolbar({
     }`;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+10px)] z-40 flex justify-center px-3">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+2px)] z-40 flex justify-center px-3">
       <div className="pointer-events-auto w-full max-w-[460px]">
         <nav className="flex items-center justify-between gap-0.5 rounded-full border border-white/10 bg-zinc-900/55 px-1.5 py-1.5 shadow-[0_10px_35px_rgba(0,0,0,0.6)] backdrop-blur-2xl backdrop-saturate-150">
           <button
