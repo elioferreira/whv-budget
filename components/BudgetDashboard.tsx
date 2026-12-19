@@ -24,7 +24,6 @@ import BottomToolbar, { type AppView } from "@/components/BottomToolbar";
 import QuickExpenseLogger from "@/components/QuickExpenseLogger";
 import ChartsAndSummary from "@/components/ChartsAndSummary";
 import WalletManager from "@/components/WalletManager";
-import YieldTracker from "@/components/YieldTracker";
 
 const DEFAULT_FIXED: FixedData = {
   hourly_rate: 23.95,
@@ -859,7 +858,7 @@ export default function BudgetDashboard({
             </p>
           </section>
 
-          {/* ESPAÇAMENTO MANTIDO, SEM PONTINHOS */}
+          {/* ESPAÇAMENTO MANTIDO */}
           <div className="h-6" />
 
           {/* 3 BOTÕES REDONDOS */}
@@ -939,13 +938,6 @@ export default function BudgetDashboard({
               </div>
             </div>
           </section>
-
-          {/* RENDIMENTO CDB */}
-          <YieldTracker
-            userId={userId}
-            exchangeRate={fixed.exchange_rate}
-            onExchangeRateChange={(v) => saveFixedField("exchange_rate", v)}
-          />
         </div>
       )}
 
@@ -1174,6 +1166,7 @@ export default function BudgetDashboard({
           totalBudgetSavings={totalAccumulated}
           onToast={showMsg}
           onRefreshExpenses={refreshQuickExpenses}
+          onExchangeRateChange={(v) => saveFixedField("exchange_rate", v)}
         />
       )}
 

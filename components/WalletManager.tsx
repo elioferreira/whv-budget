@@ -2,62 +2,48 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Wallet,
+  Users,
+  TrendingUp,
   Plus,
   Trash2,
-  Target,
-  TrendingUp,
   Landmark,
-  PiggyBank,
-  ShieldCheck,
   Copy,
   Check,
-  Sparkles,
-  Users,
+  RefreshCw,
+  Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { GroupMember, QuickExpenseItem } from "@/types/budget";
 
-type BrCategory = "CDI 100%" | "CDI 102%" | "Tesouro Selic" | "CDB" | "Poupança" | "Ações/FIIs";
-
-const CATEGORIES: {
-  key: BrCategory;
-  yieldPctCdi: number;
-  color: string;
-  bg: string;
-  border: string;
-  Icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { key: "CDI 102%", yieldPctCdi: 1.02, color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/15", border: "border-emerald-500/30", Icon: TrendingUp },
-  { key: "CDI 100%", yieldPctCdi: 1.0, color: "text-sky-600 dark:text-sky-400", bg: "bg-sky-500/15", border: "border-sky-500/30", Icon: PiggyBank },
-  { key: "Tesouro Selic", yieldPctCdi: 0.98, color: "text-teal-600 dark:text-teal-400", bg: "bg-teal-500/15", border: "border-teal-500/30", Icon: ShieldCheck },
-  { key: "CDB", yieldPctCdi: 0.95, color: "text-indigo-600 dark:text-indigo-400", bg: "bg-indigo-500/15", border: "border-indigo-500/30", Icon: Landmark },
-  { key: "Ações/FIIs", yieldPctCdi: 1.15, color: "text-purple-600 dark:text-purple-400", bg: "bg-purple-500/15", border: "border-purple-500/30", Icon: Sparkles },
-  { key: "Poupança", yieldPctCdi: 0.7, color: "text-zinc-600 dark:text-zinc-300", bg: "bg-zinc-500/15", border: "border-zinc-500/30", Icon: Wallet },
-];
-
-const CAT_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.key, c])) as Record<
-  BrCategory,
-  (typeof CATEGORIES)[number]
->;
-
-type WalletItem = {
+type CdbInvestment = {
   id: string;
-  name: string;
-  category: BrCategory;
-  amount: number;
-  created_at: string;
+  institution: string;
+  cdiPercent: number;
+  investedBrl: number;
+  startDate: string;
+  createdAt: string;
 };
 
 const brlFmt = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const formatBrl = (v: number) => brlFmt.format(Number(v) || 0);
-const numberBR = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const numberBR = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 const formatNzd = (v: number) => `$${numberBR.format(Number(v) || 0)}`;
+const formatNzDollar = (v: number) => `NZ$ ${numberBR.format(Number(v) || 0)}`;
 
 function parseNumber(str: string): number {
   const cleaned = str.replace(",", ".").replace(/[^0-9.-]/g, "");
   const num = parseFloat(cleaned);
   return Number.isNaN(num) ? 0 : num;
+}
+
+function daysBetween(startDate: string): number {
+  const start = new Date(startDate + "T00:00:00");
+  const now = new Date();
+  const diff = Math.floor((now.getTime() - start.getTime()) / 86400000);
+  return Math.max(0, diff);
 }
 
 type Props = {
@@ -68,6 +54,7 @@ type Props = {
   totalBudgetSavings: number;
   onToast: (text: string, isError?: boolean) => void;
   onRefreshExpenses: () => Promise<void>;
+  onExchangeRateChange: (v: number) => void;
 };
 
 export default function WalletManager({
@@ -78,22 +65,23 @@ export default function WalletManager({
   totalBudgetSavings,
   onToast,
   onRefreshExpenses,
+  onExchangeRateChange,
 }: Props) {
   const supabase = createClient();
 
-  const [items, setItems] = useState<WalletItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState<BrCategory>("CDI 102%");
-  const [amountText, setAmountText] = useState("");
-  const [goalText, setGoalText] = useState("");
-  const [cdiRateText, setCdiRateText] = useState("10.75");
   const [revTags, setRevTags] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const storageKey = `whv:wallet_br:${userId}`;
-  const goalKey = `whv:wallet_goal_br:${userId}`;
-  const cdiKey = `whv:wallet_cdi:${userId}`;
+  // CDB
+  const [investments, setInvestments] = useState<CdbInvestment[]>([]);
+  const [cdiAnnualText, setCdiAnnualText] = useState("13.65");
+  const [institution, setInstitution] = useState("");
+  const [cdiPercent, setCdiPercent] = useState("102");
+  const [investedText, setInvestedText] = useState("");
+  const [rateText, setRateText] = useState(() => String(exchangeRate || 3.9));
+
+  const cdbStorageKey = `whv:cdb_investments:${userId}`;
+  const cdiStorageKey = "whv:cdi_annual";
 
   useEffect(() => {
     setRevTags((prev) => {
@@ -106,105 +94,111 @@ export default function WalletManager({
   }, [members]);
 
   useEffect(() => {
-    let mounted = true;
-
-    function apply(next: WalletItem[]) {
-      if (!mounted) return;
-      setItems(next);
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {}
-    }
-
-    let localItems: WalletItem[] = [];
     try {
-      const raw = localStorage.getItem(storageKey);
+      const raw = localStorage.getItem(cdbStorageKey);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          localItems = parsed.map((it) => ({
-            id: String(it.id ?? crypto.randomUUID()),
-            name: String(it.name ?? "Investimento"),
-            category: (it.category in CAT_MAP ? it.category : "CDI 102%") as BrCategory,
-            amount: Number(it.amount ?? 0),
-            created_at: String(it.created_at ?? new Date().toISOString()),
-          }));
-        }
+        if (Array.isArray(parsed)) setInvestments(parsed);
       }
-      const savedGoal = localStorage.getItem(goalKey);
-      if (savedGoal) setGoalText(savedGoal);
-      const savedCdi = localStorage.getItem(cdiKey);
-      if (savedCdi) setCdiRateText(savedCdi);
-    } catch {
-      localItems = [];
+      const savedCdi = localStorage.getItem(cdiStorageKey);
+      if (savedCdi) setCdiAnnualText(savedCdi);
+    } catch {}
+  }, [cdbStorageKey]);
+
+  useEffect(() => {
+    setRateText(String(exchangeRate || 3.9));
+  }, [exchangeRate]);
+
+  function saveInvestments(next: CdbInvestment[]) {
+    setInvestments(next);
+    try {
+      localStorage.setItem(cdbStorageKey, JSON.stringify(next));
+    } catch {}
+  }
+
+  function handleCdiAnnualChange(val: string) {
+    const cleaned = val.replace(/[^0-9.,]/g, "");
+    setCdiAnnualText(cleaned);
+    try {
+      localStorage.setItem(cdiStorageKey, cleaned);
+    } catch {}
+  }
+
+  function handleRateChange(val: string) {
+    const cleaned = val.replace(/[^0-9.,]/g, "");
+    setRateText(cleaned);
+    const num = parseNumber(cleaned);
+    if (num > 0) onExchangeRateChange(num);
+  }
+
+  function handleAddCdb() {
+    if (!institution.trim()) {
+      onToast("Informe o nome da instituição.", true);
+      return;
+    }
+    const invested = parseNumber(investedText);
+    const pct = Math.min(120, Math.max(100, parseNumber(cdiPercent)));
+    if (invested <= 0) {
+      onToast("Informe um valor investido maior que zero.", true);
+      return;
     }
 
-    apply(localItems);
-    setLoading(false);
-  }, [userId, storageKey, goalKey, cdiKey]);
-
-  const totalWalletBrl = useMemo(
-    () => items.reduce((sum, it) => sum + Number(it.amount || 0), 0),
-    [items]
-  );
-
-  const goalValue = parseNumber(goalText);
-  const goalProgress = goalValue > 0 ? Math.min(100, (totalWalletBrl / goalValue) * 100) : 0;
-  const remainingGoal = Math.max(0, goalValue - totalWalletBrl);
-
-  const cdiAnnual = parseNumber(cdiRateText) / 100;
-
-  const estimatedMonthlyYield = useMemo(() => {
-    return items.reduce((sum, it) => {
-      const cat = CAT_MAP[it.category] ?? CAT_MAP["CDI 102%"];
-      const annual = cdiAnnual * cat.yieldPctCdi;
-      const monthly = (Math.pow(1 + annual, 1 / 12) - 1) * Number(it.amount || 0);
-      return sum + monthly;
-    }, 0);
-  }, [items, cdiAnnual]);
-
-  const estimatedYearlyYield = useMemo(() => {
-    return items.reduce((sum, it) => {
-      const cat = CAT_MAP[it.category] ?? CAT_MAP["CDI 102%"];
-      const annual = cdiAnnual * cat.yieldPctCdi;
-      return sum + annual * Number(it.amount || 0);
-    }, 0);
-  }, [items, cdiAnnual]);
-
-  const motivationMessage = useMemo(() => {
-    if (totalWalletBrl <= 0) return null;
-    if (goalValue > 0 && totalWalletBrl >= goalValue) {
-      return "🎉 Parabéns! Você atingiu sua meta de investimentos!";
-    }
-    const tens = Math.floor(totalWalletBrl / 10000);
-    if (tens >= 1) {
-      return `✨ Você já passou de R$ ${tens * 10} mil acumulados no Brasil!`;
-    }
-    return null;
-  }, [totalWalletBrl, goalValue]);
-
-  const byCategory = useMemo(() => {
-    const map: Record<BrCategory, number> = {
-      "CDI 100%": 0,
-      "CDI 102%": 0,
-      "Tesouro Selic": 0,
-      CDB: 0,
-      Poupança: 0,
-      "Ações/FIIs": 0,
+    const today = new Date().toISOString().slice(0, 10);
+    const newItem: CdbInvestment = {
+      id: crypto.randomUUID(),
+      institution: institution.trim(),
+      cdiPercent: pct,
+      investedBrl: invested,
+      startDate: today,
+      createdAt: new Date().toISOString(),
     };
-    items.forEach((it) => {
-      map[it.category] = (map[it.category] ?? 0) + Number(it.amount || 0);
-    });
-    return map;
-  }, [items]);
 
-  // ================= ACERTO REVOLUT (CORRIGIDO: ignora settled) =================
+    saveInvestments([newItem, ...investments]);
+    setInstitution("");
+    setInvestedText("");
+    onToast("CDB adicionado!");
+  }
+
+  function handleDeleteCdb(id: string) {
+    saveInvestments(investments.filter((it) => it.id !== id));
+  }
+
+  const cdiAnnual = parseNumber(cdiAnnualText) / 100;
+
+  const cdbComputed = useMemo(() => {
+    let totalInvested = 0;
+    let totalCurrent = 0;
+
+    const rows = investments.map((inv) => {
+      const days = daysBetween(inv.startDate);
+      const annualRate = cdiAnnual * (inv.cdiPercent / 100);
+      const dailyRate = Math.pow(1 + annualRate, 1 / 365) - 1;
+      const currentBrl = inv.investedBrl * Math.pow(1 + dailyRate, days);
+      const yieldBrl = currentBrl - inv.investedBrl;
+
+      totalInvested += inv.investedBrl;
+      totalCurrent += currentBrl;
+
+      return { ...inv, days, currentBrl, yieldBrl };
+    });
+
+    const totalYield = totalCurrent - totalInvested;
+
+    return { rows, totalInvested, totalCurrent, totalYield };
+  }, [investments, cdiAnnual]);
+
+  const rateSafe = exchangeRate > 0 ? exchangeRate : 1;
+  const cdbInNzd = cdbComputed.totalCurrent / rateSafe;
+  const caixaNzd = totalBudgetSavings - cdbInNzd;
+  const caixaBrlEquiv = caixaNzd * rateSafe;
+
+  // ================= ACERTO DO GRUPO =================
   const groupBalances = useMemo(() => {
     const bal: Record<string, number> = {};
     members.forEach((m) => (bal[m.id] = 0));
 
     expenses.forEach((ex) => {
-      if (ex.settled) return; // <-- não conta dívidas já acertadas!
+      if (ex.settled) return;
       if (!ex.split_with || ex.split_with.length === 0) return;
       const participants = Array.from(new Set([ex.paid_by, ...ex.split_with]));
       if (participants.length < 2) return;
@@ -226,57 +220,6 @@ export default function WalletManager({
 
   function memberName(id: string) {
     return members.find((m) => m.id === id)?.name ?? "Amigo";
-  }
-
-  async function handleAdd() {
-    const value = parseNumber(amountText);
-    if (!name.trim()) {
-      onToast("Dê um nome para o investimento.", true);
-      return;
-    }
-    if (value <= 0) {
-      onToast("Informe um valor maior que zero.", true);
-      return;
-    }
-
-    const newItem: WalletItem = {
-      id: crypto.randomUUID(),
-      name: name.trim(),
-      category,
-      amount: value,
-      created_at: new Date().toISOString(),
-    };
-
-    const next = [newItem, ...items];
-    setItems(next);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {}
-    setName("");
-    setAmountText("");
-    onToast("Investimento adicionado à carteira!");
-  }
-
-  async function handleDelete(id: string) {
-    const next = items.filter((it) => it.id !== id);
-    setItems(next);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {}
-  }
-
-  function handleGoalChange(val: string) {
-    setGoalText(val);
-    try {
-      localStorage.setItem(goalKey, val);
-    } catch {}
-  }
-
-  function handleCdiChange(val: string) {
-    setCdiRateText(val);
-    try {
-      localStorage.setItem(cdiKey, val);
-    } catch {}
   }
 
   async function saveRevTag(memberId: string) {
@@ -317,8 +260,6 @@ export default function WalletManager({
     }
   }
 
-  if (loading) return <p className="p-6 text-sm text-zinc-500">Carregando carteira...</p>;
-
   const settlements: Array<{ from: string; to: string; amount: number }> = [];
   const positives = Object.entries(groupBalances).filter(([, v]) => v > 0.01);
   const negatives = Object.entries(groupBalances).filter(([, v]) => v < -0.01);
@@ -336,30 +277,30 @@ export default function WalletManager({
 
   return (
     <div className="space-y-5 pb-32">
-      {/* 1. GRUPO REVOLUT — ACERTO CONSOLIDADO (AGORA NO TOPO) */}
-      <section className="rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-50/80 to-white p-5 shadow-sm dark:from-indigo-950/40 dark:to-zinc-900/90">
+      {/* 1. ACERTO DO GRUPO */}
+      <section className="rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-950/40 to-zinc-900/90 p-5 shadow-sm">
         <div className="flex items-center justify-between border-b border-indigo-500/20 pb-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-300">
               <Users className="h-5 w-5" />
             </span>
             <div>
-             <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-  Acerto do grupo
-</h2>
-<p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-  Saldo líquido entre os participantes
-</p>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-300">
+                Acerto do grupo
+              </h2>
+              <p className="text-[11px] text-zinc-400">
+                Saldo líquido entre os participantes
+              </p>
             </div>
           </div>
 
           <span
             className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
               Math.abs(myGroupBalance) < 0.01
-                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                ? "bg-emerald-500/15 text-emerald-300"
                 : myGroupBalance > 0
-                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                : "bg-red-500/15 text-red-700 dark:text-red-300"
+                ? "bg-emerald-500/15 text-emerald-300"
+                : "bg-red-500/15 text-red-300"
             }`}
           >
             {Math.abs(myGroupBalance) < 0.01
@@ -370,21 +311,20 @@ export default function WalletManager({
           </span>
         </div>
 
-        {/* Membros + revtags + saldo individual */}
         <div className="mt-4 space-y-2">
           {members.map((m) => {
             const bal = groupBalances[m.id] ?? 0;
             return (
               <div
                 key={m.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white/80 px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/50"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2.5"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-bold text-indigo-300">
                     {m.name.charAt(0).toUpperCase()}
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                    <p className="truncate text-xs font-semibold text-zinc-100">
                       {m.name} {m.id === userId ? "(Você)" : ""}
                     </p>
                     <p
@@ -392,8 +332,8 @@ export default function WalletManager({
                         Math.abs(bal) < 0.01
                           ? "text-zinc-500"
                           : bal > 0
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-red-600 dark:text-red-400"
+                          ? "text-emerald-400"
+                          : "text-red-400"
                       }`}
                     >
                       {Math.abs(bal) < 0.01
@@ -413,7 +353,7 @@ export default function WalletManager({
                     onChange={(e) =>
                       setRevTags((p) => ({ ...p, [m.id]: e.target.value }))
                     }
-                    className="w-[115px] rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900 placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    className="w-[115px] rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-xs text-zinc-100 placeholder:text-zinc-500"
                   />
                   <button
                     type="button"
@@ -428,14 +368,13 @@ export default function WalletManager({
           })}
         </div>
 
-        {/* Transferências para zerar */}
         <div className="mt-4">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-indigo-700/80 dark:text-indigo-300/80">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-indigo-300/80">
             Transferências sugeridas para zerar
           </p>
 
           {settlements.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-zinc-300 px-3 py-4 text-center text-xs text-zinc-500 dark:border-zinc-800">
+            <p className="rounded-xl border border-dashed border-zinc-800 px-3 py-4 text-center text-xs text-zinc-500">
               Nenhuma pendência no grupo.
             </p>
           ) : (
@@ -445,24 +384,24 @@ export default function WalletManager({
                 return (
                   <div
                     key={idx}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/60"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2.5"
                   >
                     <div className="text-xs">
-                      <p className="font-semibold text-zinc-900 dark:text-zinc-100">
+                      <p className="font-semibold text-zinc-100">
                         {memberName(s.from)} → {memberName(s.to)}
                       </p>
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {formatNzd(s.amount)} · Revolut: {tag}
+                      <p className="text-[11px] text-zinc-400">
+                        {formatNzd(s.amount)} · {tag}
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => copyToClipboard(`${tag} ${s.amount.toFixed(2)}`, `${idx}-copy`)}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 text-[11px] font-semibold text-zinc-200 hover:bg-zinc-800"
                       >
                         {copiedId === `${idx}-copy` ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-500" />
+                          <Check className="h-3.5 w-3.5 text-emerald-400" />
                         ) : (
                           <Copy className="h-3.5 w-3.5" />
                         )}
@@ -484,227 +423,214 @@ export default function WalletManager({
         </div>
       </section>
 
-      {/* 2. INVESTIMENTOS BRASIL (CDI) */}
-      <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-50 to-white p-5 shadow-sm dark:from-emerald-950/40 dark:to-zinc-900/90">
-        <div className="flex items-center justify-between border-b border-emerald-500/30 pb-2.5">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-emerald-700 dark:text-emerald-300" />
-            <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-              Investimentos no Brasil (R$)
-            </h2>
-          </div>
-          <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
-            CDI / Renda Fixa
-          </span>
-        </div>
-
-        {motivationMessage && (
-          <div className="mt-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-bold text-emerald-800 dark:text-emerald-200">
-            {motivationMessage}
-          </div>
-        )}
-
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-emerald-500/20 bg-white/80 px-4 py-3 dark:bg-zinc-950/50">
-            <p className="text-[11px] uppercase text-zinc-500 dark:text-zinc-400">Total investido</p>
-            <p className="mt-1 text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
-              {formatBrl(totalWalletBrl)}
-            </p>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              ≈ {formatNzd(totalWalletBrl / (exchangeRate || 1))} NZD
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-sky-500/20 bg-sky-500/10 px-4 py-3">
-            <p className="text-[11px] uppercase text-sky-700/80 dark:text-sky-300/80">
-              Rendimento estimado
-            </p>
-            <p className="mt-1 text-base font-bold tabular-nums text-sky-700 dark:text-sky-300">
-              +{formatBrl(estimatedMonthlyYield)} / mês
-            </p>
-            <p className="text-[11px] text-sky-700/70 dark:text-sky-200/70">
-              +{formatBrl(estimatedYearlyYield)} / ano
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-zinc-200 bg-white/80 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950/50">
-            <div className="flex items-center justify-between">
-              <p className="flex items-center gap-1 text-[11px] uppercase text-zinc-500 dark:text-zinc-400">
-                <Target className="h-3.5 w-3.5 text-emerald-600" />
-                Meta (R$)
+      {/* 2. INVESTIMENTOS CDB */}
+      <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/40 to-zinc-900/90 p-4 shadow-sm">
+        <div className="flex items-start justify-between gap-2 border-b border-emerald-500/20 pb-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
+              <TrendingUp className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-white">Investimentos CDB (R$)</h2>
+              <p className="text-[11px] text-emerald-200/60">
+                Rendimento calculado automaticamente todo dia
               </p>
-              {goalValue > 0 && (
-                <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                  {goalProgress.toFixed(0)}%
-                </span>
-              )}
             </div>
-            <input
-              type="text"
-              inputMode="decimal"
-              placeholder="Ex.: 50000"
-              value={goalText}
-              onChange={(e) => handleGoalChange(e.target.value.replace(/[^0-9.,]/g, ""))}
-              className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-right text-sm font-bold tabular-nums text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/80 dark:text-zinc-100"
-            />
-            {goalValue > 0 && (
-              <div className="mt-2">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-sky-400 transition-all"
-                    style={{ width: `${goalProgress}%` }}
-                  />
-                </div>
-                <p className="mt-1 text-[10px] text-zinc-500 dark:text-zinc-400">
-                  Faltam {formatBrl(remainingGoal)}
-                </p>
-              </div>
-            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 text-[11px] text-zinc-300">
+            <RefreshCw className="h-3 w-3 text-emerald-400" />
+            Hoje
           </div>
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white/80 px-3.5 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950/50">
-          <span className="text-zinc-600 dark:text-zinc-300">
-            Taxa CDI anual estimada (%)
-          </span>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={cdiRateText}
-            onChange={(e) => handleCdiChange(e.target.value.replace(/[^0-9.,]/g, ""))}
-            className="w-20 rounded-lg border border-zinc-300 bg-white px-2 py-1 text-right font-bold text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-          />
+        {/* COTAÇÃO e CDI */}
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2 text-xs">
+            <span className="text-zinc-400">Cotação NZD → BRL</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={rateText}
+              onChange={(e) => handleRateChange(e.target.value)}
+              className="w-20 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-right font-bold text-zinc-100 focus:border-sky-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2 text-xs">
+            <span className="text-zinc-400">CDI anual (%)</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={cdiAnnualText}
+              onChange={(e) => handleCdiAnnualChange(e.target.value)}
+              className="w-20 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-right font-bold text-zinc-100 focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {CATEGORIES.map((cat) => (
-            <div
-              key={cat.key}
-              className="flex items-center justify-between rounded-lg border border-zinc-200 bg-white/70 px-2.5 py-2 dark:border-zinc-800/80 dark:bg-zinc-950/40"
+        {/* TOTAIS CDB */}
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3">
+            <p className="text-[11px] text-emerald-200/70">Valor atual (R$)</p>
+            <p className="mt-1 text-lg font-bold tabular-nums text-emerald-400">
+              {formatBrl(cdbComputed.totalCurrent)}
+            </p>
+            <p className="text-[10px] text-zinc-400">
+              Investido: {formatBrl(cdbComputed.totalInvested)}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-teal-500/20 bg-teal-500/10 p-3">
+            <p className="text-[11px] text-teal-200/70">Rendimento acumulado</p>
+            <p className="mt-1 text-lg font-bold tabular-nums text-teal-300">
+              +{formatBrl(cdbComputed.totalYield)}
+            </p>
+            <p className="text-[10px] text-zinc-400">
+              ≈ {formatNzDollar(cdbInNzd)} NZD
+            </p>
+          </div>
+        </div>
+
+        {/* ADICIONAR CDB */}
+        <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+            Adicionar CDB
+          </p>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <input
+              type="text"
+              placeholder="Instituição (ex.: Nubank)"
+              value={institution}
+              onChange={(e) => setInstitution(e.target.value)}
+              className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+            />
+
+            <select
+              value={cdiPercent}
+              onChange={(e) => setCdiPercent(e.target.value)}
+              className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
             >
-              <div>
-                <p className={`text-[10px] font-semibold ${cat.color}`}>{cat.key}</p>
-                <p className="text-xs font-bold tabular-nums text-zinc-800 dark:text-zinc-200">
-                  {formatBrl(byCategory[cat.key] ?? 0)}
-                </p>
-              </div>
-              <cat.Icon className={`h-4 w-4 ${cat.color}`} />
-            </div>
-          ))}
-        </div>
-      </section>
+              {Array.from({ length: 21 }, (_, i) => 100 + i).map((pct) => (
+                <option key={pct} value={String(pct)}>
+                  {pct}% do CDI
+                </option>
+              ))}
+            </select>
 
-      {/* 3. ADICIONAR INVESTIMENTO */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90 sm:p-5">
-        <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
-          Adicionar investimento (R$)
-        </h3>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-          <div className="sm:col-span-5">
-            <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
-              Nome (ex.: CDB Banco X, Tesouro 2029)
-            </label>
-            <input
-              type="text"
-              placeholder="Onde está investido?"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100"
-            />
-          </div>
-          <div className="sm:col-span-3">
-            <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">Valor (R$)</label>
-            <input
-              type="text"
-              inputMode="decimal"
-              placeholder="0,00"
-              value={amountText}
-              onChange={(e) => setAmountText(e.target.value.replace(/[^0-9.,-]/g, ""))}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleAdd();
-              }}
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-right text-sm font-bold tabular-nums text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100"
-            />
-          </div>
-          <div className="sm:col-span-4">
-            <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">Tipo de rendimento</label>
-            <div className="flex gap-2">
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as BrCategory)}
-                className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-sm text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-950/70 dark:text-zinc-100"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.key}
-                  </option>
-                ))}
-              </select>
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                inputMode="decimal"
+                placeholder="Valor (R$)"
+                value={investedText}
+                onChange={(e) => setInvestedText(e.target.value.replace(/[^0-9.,-]/g, ""))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleAddCdb();
+                }}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-right text-xs font-bold tabular-nums text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+              />
               <button
                 type="button"
-                onClick={handleAdd}
-                className="flex h-[38px] shrink-0 items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition hover:bg-emerald-500"
+                onClick={handleAddCdb}
+                className="flex shrink-0 items-center justify-center gap-1 rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-3 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
               >
-                <Plus className="h-4 w-4" />
-                Add
+                <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
         </div>
-      </section>
 
-      {/* 4. LISTA DE INVESTIMENTOS */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90 sm:p-5">
-        <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
-          Meus investimentos ({items.length})
-        </h3>
-        {items.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-zinc-300 px-4 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800">
-            Nenhum investimento cadastrado ainda.
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {items.map((it) => {
-              const cat = CAT_MAP[it.category] ?? CAT_MAP["CDI 102%"];
-              const annual = cdiAnnual * cat.yieldPctCdi;
-              const monthly = (Math.pow(1 + annual, 1 / 12) - 1) * Number(it.amount || 0);
-              return (
-                <div
-                  key={it.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 dark:border-zinc-800/80 dark:bg-zinc-950/50"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${cat.border} ${cat.bg} ${cat.color}`}
-                    >
-                      <cat.Icon className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                        {it.name}
-                      </p>
-                      <p className={`text-[11px] ${cat.color}`}>
-                        {it.category} · +{formatBrl(monthly)}/mês
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <p className="text-sm font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
-                      {formatBrl(it.amount)}
+        {/* LISTA CDB */}
+        {cdbComputed.rows.length > 0 && (
+          <div className="mt-3 space-y-2">
+            {cdbComputed.rows.map((inv) => (
+              <div
+                key={inv.id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2.5"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
+                    <Landmark className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-zinc-100">
+                      {inv.institution}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(it.id)}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-300 bg-white text-zinc-500 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500 dark:hover:text-red-400"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <p className="text-[10px] text-zinc-400">
+                      {inv.cdiPercent}% CDI · {inv.days} {inv.days === 1 ? "dia" : "dias"} rendendo
+                    </p>
                   </div>
                 </div>
-              );
-            })}
+
+                <div className="flex items-center gap-2">
+                  <div className="text-right">
+                    <p className="text-xs font-bold tabular-nums text-emerald-400">
+                      {formatBrl(inv.currentBrl)}
+                    </p>
+                    <p className="text-[10px] text-teal-300">
+                      +{formatBrl(inv.yieldBrl)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCdb(inv.id)}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-500 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
+      </section>
+
+      {/* 3. CAIXA NZD (CALCULADO AUTOMATICAMENTE) */}
+      <section className="rounded-2xl border border-sky-500/30 bg-gradient-to-b from-sky-950/40 to-zinc-900/90 p-4 shadow-sm">
+        <div className="flex items-center gap-3 border-b border-sky-500/20 pb-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-sky-500/30 bg-sky-500/15 text-sky-300">
+            <Wallet className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="text-sm font-bold text-white">Caixa na Nova Zelândia</h2>
+            <p className="text-[11px] text-sky-200/60">
+              Economia do orçamento menos o que já está investido em CDB
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="rounded-xl border border-sky-500/20 bg-sky-500/10 p-3">
+            <p className="text-[11px] text-sky-200/70">Ainda em caixa (NZD)</p>
+            <p className="mt-1 text-xl font-bold tabular-nums text-sky-300">
+              {formatNzDollar(caixaNzd)}
+            </p>
+            <p className="text-[11px] text-zinc-400">
+              ≈ {formatBrl(caixaBrlEquiv)}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 text-xs">
+            <div className="flex justify-between">
+              <span className="text-zinc-400">Economia no orçamento</span>
+              <span className="font-semibold text-zinc-200">
+                {formatNzDollar(totalBudgetSavings)}
+              </span>
+            </div>
+            <div className="mt-1.5 flex justify-between">
+              <span className="text-zinc-400">Já em CDB (convertido)</span>
+              <span className="font-semibold text-emerald-300">
+                −{formatNzDollar(cdbInNzd)}
+              </span>
+            </div>
+            <div className="mt-2 border-t border-zinc-800 pt-1.5 flex justify-between font-bold">
+              <span className="text-zinc-300">Caixa NZD</span>
+              <span className="text-sky-300">{formatNzDollar(caixaNzd)}</span>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   );
