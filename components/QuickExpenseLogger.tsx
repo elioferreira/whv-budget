@@ -101,6 +101,7 @@ type Props = {
   onApplyToDraft: (totals: Record<QuickCategoryKey, number>, count: number) => void;
   onPendingChange: (count: number) => void;
   onToast: (text: string, isError?: boolean) => void;
+  onExpensesChanged?: () => void;
   initialSplitOpen?: boolean;
 };
 
@@ -112,6 +113,7 @@ export default function QuickExpenseLogger({
   onApplyToDraft,
   onPendingChange,
   onToast,
+  onExpensesChanged,
   initialSplitOpen = false,
 }: Props) {
   const supabase = createClient();
@@ -154,18 +156,20 @@ export default function QuickExpenseLogger({
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          localItems = parsed.map((it) => ({
-            id: String(it.id ?? crypto.randomUUID()),
-            user_id: String(it.user_id ?? userId),
-            category: (it.category in CAT_MAP ? it.category : "food") as QuickCategoryKey,
-            description: String(it.description ?? ""),
-            amount: Number(it.amount ?? 0),
-            paid_by: String(it.paid_by ?? userId),
-            split_with: Array.isArray(it.split_with) ? it.split_with.map(String) : [],
-            expense_date: String(it.expense_date ?? new Date().toISOString().slice(0, 10)),
-            settled: Boolean(it.settled),
-            created_at: String(it.created_at ?? new Date().toISOString()),
-          }));
+          localItems = parsed
+            .filter((it) => !it.week_processed)
+            .map((it) => ({
+              id: String(it.id ?? crypto.randomUUID()),
+              user_id: String(it.user_id ?? userId),
+              category: (it.category in CAT_MAP ? it.category : "food") as QuickCategoryKey,
+              description: String(it.description ?? ""),
+              amount: Number(it.amount ?? 0),
+              paid_by: String(it.paid_by ?? userId),
+              split_with: Array.isArray(it.split_with) ? it.split_with.map(String) : [],
+              expense_date: String(it.expense_date ?? new Date().toISOString().slice(0, 10)),
+              settled: Boolean(it.settled),
+              created_at: String(it.created_at ?? new Date().toISOString()),
+            }));
         }
       }
     } catch {
@@ -184,18 +188,20 @@ export default function QuickExpenseLogger({
 
         if (error || !data) return;
 
-        const dbItems: QuickExpenseItem[] = data.map((r) => ({
-          id: String(r.id),
-          user_id: String(r.user_id),
-          category: (r.category in CAT_MAP ? r.category : "food") as QuickCategoryKey,
-          description: String(r.description ?? ""),
-          amount: Number(r.amount ?? 0),
-          paid_by: String(r.paid_by ?? r.user_id),
-          split_with: Array.isArray(r.split_with) ? r.split_with.map(String) : [],
-          expense_date: String(r.expense_date ?? new Date().toISOString().slice(0, 10)),
-          settled: Boolean(r.settled),
-          created_at: String(r.created_at ?? new Date().toISOString()),
-        }));
+        const dbItems: QuickExpenseItem[] = data
+          .filter((r) => !r.week_processed)
+          .map((r) => ({
+            id: String(r.id),
+            user_id: String(r.user_id),
+            category: (r.category in CAT_MAP ? r.category : "food") as QuickCategoryKey,
+            description: String(r.description ?? ""),
+            amount: Number(r.amount ?? 0),
+            paid_by: String(r.paid_by ?? r.user_id),
+            split_with: Array.isArray(r.split_with) ? r.split_with.map(String) : [],
+            expense_date: String(r.expense_date ?? new Date().toISOString().slice(0, 10)),
+            settled: Boolean(r.settled),
+            created_at: String(r.created_at ?? new Date().toISOString()),
+          }));
 
         if (dbItems.length > 0) apply(dbItems);
       } catch {}
@@ -288,20 +294,25 @@ export default function QuickExpenseLogger({
     setAmountText("");
     setDescription("");
 
-    try {
-      await supabase.from("quick_expenses").insert({
-        id: newItem.id,
-        user_id: userId,
-        category: newItem.category,
-        description: newItem.description,
-        amount: newItem.amount,
-        paid_by: newItem.paid_by,
-        split_with: newItem.split_with,
-        expense_date: newItem.expense_date,
-        settled: false,
-        created_at: newItem.created_at,
-      });
-    } catch {}
+    const { error } = await supabase.from("quick_expenses").insert({
+      id: newItem.id,
+      user_id: userId,
+      category: newItem.category,
+      description: newItem.description,
+      amount: newItem.amount,
+      paid_by: newItem.paid_by,
+      split_with: newItem.split_with,
+      expense_date: newItem.expense_date,
+      settled: false,
+      week_processed: false,
+      created_at: newItem.created_at,
+    });
+
+    if (error) {
+      onToast(`Erro ao salvar no banco: ${error.message}`, true);
+    } else {
+      onExpensesChanged?.();
+    }
   }
 
   async function handleDeleteItem(id: string) {
@@ -311,9 +322,8 @@ export default function QuickExpenseLogger({
     try {
       localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {}
-    try {
-      await supabase.from("quick_expenses").delete().eq("id", id);
-    } catch {}
+    const { error } = await supabase.from("quick_expenses").delete().eq("id", id);
+    if (!error) onExpensesChanged?.();
   }
 
   async function handleClearAll() {
@@ -323,9 +333,12 @@ export default function QuickExpenseLogger({
     try {
       localStorage.setItem(storageKey, JSON.stringify([]));
     } catch {}
-    try {
-      await supabase.from("quick_expenses").delete().eq("user_id", userId);
-    } catch {}
+    const { error } = await supabase
+      .from("quick_expenses")
+      .delete()
+      .eq("user_id", userId)
+      .eq("week_processed", false);
+    if (!error) onExpensesChanged?.();
     onToast("Anotações limpas.");
   }
 
@@ -334,15 +347,27 @@ export default function QuickExpenseLogger({
       onToast("Nenhum gasto anotado ainda.", true);
       return;
     }
+
     onApplyToDraft(totalsByCategory, items.length);
+
+    // Mantém despesas divididas no banco para o acerto do grupo; remove só as individuais
+    for (const it of items) {
+      if (it.split_with.length > 0) {
+        await supabase
+          .from("quick_expenses")
+          .update({ week_processed: true })
+          .eq("id", it.id);
+      } else {
+        await supabase.from("quick_expenses").delete().eq("id", it.id);
+      }
+    }
+
     setItems([]);
     onPendingChange(0);
     try {
       localStorage.setItem(storageKey, JSON.stringify([]));
     } catch {}
-    try {
-      await supabase.from("quick_expenses").delete().eq("user_id", userId);
-    } catch {}
+    onExpensesChanged?.();
   }
 
   if (loading) return <p className="p-6 text-sm text-zinc-500">Carregando anotações...</p>;
@@ -413,9 +438,8 @@ export default function QuickExpenseLogger({
           </span>
         </p>
 
-        {/* VALOR COM PREFIXO NZ$ (fonte um pouco menor, proporção mantida) */}
         <div className="mt-3 flex items-center justify-between rounded-xl border border-teal-500/40 bg-zinc-950 px-4 py-3">
-          <span className="text-lg font-semibold text-zinc-300">NZ$</span>
+          <span className="text-base font-semibold text-zinc-300">NZ$</span>
           <input
             type="text"
             inputMode="decimal"
@@ -425,7 +449,7 @@ export default function QuickExpenseLogger({
             onKeyDown={(e) => {
               if (e.key === "Enter") handleAdd();
             }}
-            className="w-full bg-transparent text-right text-2xl font-bold tabular-nums text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
+            className="w-full bg-transparent text-right text-xl font-bold tabular-nums text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
           />
         </div>
 
@@ -464,6 +488,12 @@ export default function QuickExpenseLogger({
 
           {splitGroup && (
             <div className="mt-4 space-y-4 border-t border-zinc-800 pt-4">
+              {members.length < 2 && (
+                <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-300">
+                  Perfis do grupo não carregados. Verifique se os 3 usuários existem e o RLS de <code>profiles</code> permite leitura.
+                </p>
+              )}
+
               <div>
                 <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
                   Quem pagou?
@@ -532,7 +562,6 @@ export default function QuickExpenseLogger({
           )}
         </div>
 
-        {/* BOTÃO ADICIONAR NA MESMA PADRONIZAÇÃO SUTIL */}
         <button
           type="button"
           onClick={handleAdd}

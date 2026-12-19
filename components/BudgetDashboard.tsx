@@ -206,7 +206,7 @@ function AnimatedTitle() {
   }, []);
 
   return (
-    <span className="inline-block text-xl font-bold tracking-tight text-white sm:text-2xl">
+    <span className="inline-block text-xl font-bold leading-none tracking-tight text-white sm:text-2xl">
       {fullText.slice(0, visibleCount)}
       {visibleCount < fullText.length && (
         <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-sky-400 align-middle" />
@@ -376,7 +376,10 @@ export default function BudgetDashboard({
       const raw = localStorage.getItem(`whv:quick:${userId}`);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setPendingQuickCount(parsed.length);
+        if (Array.isArray(parsed)) {
+          const pending = parsed.filter((it) => !it.week_processed);
+          setPendingQuickCount(pending.length);
+        }
       }
       const rawLast = localStorage.getItem(`whv:lastWeekTotals:${userId}`);
       if (rawLast) {
@@ -560,6 +563,13 @@ export default function BudgetDashboard({
   function showMsg(text: string, isError = false) {
     setSavingMsg({ text, isError });
     setTimeout(() => setSavingMsg(null), 3500);
+  }
+
+  function changeView(nextView: AppView) {
+    setView(nextView);
+    if (nextView === "home" || nextView === "wallet") {
+      refreshQuickExpenses();
+    }
   }
 
   function saveSnapshotLocal(month: string, entry: MonthEntry) {
@@ -750,22 +760,22 @@ export default function BudgetDashboard({
   const monthly120 = yield120 / 12;
 
   if (loading) {
-    return <p className="p-6 text-sm text-zinc-500 dark:text-zinc-500">Carregando orçamento...</p>;
+    return <p className="p-6 text-sm text-zinc-500">Carregando orçamento...</p>;
   }
 
   return (
-    <div className="space-y-6 pb-28">
+    <div className="relative space-y-6 pb-28">
       {/* HEADER */}
       <header className="whv-header-enter relative z-[60] flex items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
         <div className="flex items-center gap-3">
           <div className="whv-flag shrink-0">
             <NzFlagCircle className="h-10 w-10 shadow-md" />
           </div>
-          <div>
-            <div className="min-h-[28px] sm:min-h-[32px]">
+          <div className="flex flex-col justify-center">
+            <div className="min-h-[24px]">
               <AnimatedTitle />
             </div>
-            <p className="text-xs font-medium text-zinc-400">
+            <p className="mt-0.5 text-[10px] font-medium leading-none text-zinc-400">
               New Zealand • 2027/2028
             </p>
           </div>
@@ -854,26 +864,34 @@ export default function BudgetDashboard({
       {/* TELA INÍCIO */}
       {view === "home" && (
         <div className="space-y-5">
-          {/* ECONOMIA ACUMULADA */}
-          <section className="py-2 text-center">
+          {/* ECONOMIA ACUMULADA — MAIS CENTRALIZADA */}
+          <section className="flex flex-col items-center justify-center px-4 pt-12 pb-4 text-center">
             <p className="text-xs font-semibold text-zinc-400">
               Economia acumulada · NZD
             </p>
             <p className="mt-2 text-4xl font-black tracking-tight text-white sm:text-5xl">
               {formatNzDollar(totalAccumulated)}
             </p>
-            <p className="mt-1 text-sm font-semibold text-zinc-300">
+            <p className="mt-1.5 text-sm font-semibold text-zinc-300">
               {brl.format(totalAccumulated * fixed.exchange_rate)}
             </p>
           </section>
 
-          {/* 3 BOTÕES REDONDOS: ANOTAR, DIVIDIR, CARTEIRA (AZUL/SKY) */}
-          <div className="mx-auto grid max-w-xs grid-cols-3 gap-3">
+          {/* DOTS ESTILO REVOLUT + ESPAÇO PARA BAIXO */}
+          <div className="flex items-center justify-center gap-1.5 py-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-white" />
+            <span className="h-1.5 w-1.5 rounded-full bg-white/30" />
+            <span className="h-1.5 w-1.5 rounded-full bg-white/30" />
+            <span className="h-1.5 w-1.5 rounded-full bg-white/30" />
+          </div>
+
+          {/* 3 BOTÕES REDONDOS MAIS ABAIXO */}
+          <div className="mx-auto grid max-w-xs grid-cols-3 gap-3 pt-4 pb-2">
             <button
               type="button"
               onClick={() => {
                 setOpenSplitFromHome(false);
-                setView("logger");
+                changeView("logger");
               }}
               className="flex flex-col items-center gap-1.5"
             >
@@ -887,7 +905,7 @@ export default function BudgetDashboard({
               type="button"
               onClick={() => {
                 setOpenSplitFromHome(true);
-                setView("logger");
+                changeView("logger");
               }}
               className="flex flex-col items-center gap-1.5"
             >
@@ -899,7 +917,7 @@ export default function BudgetDashboard({
 
             <button
               type="button"
-              onClick={() => setView("wallet")}
+              onClick={() => changeView("wallet")}
               className="flex flex-col items-center gap-1.5"
             >
               <span className="flex h-14 w-14 items-center justify-center rounded-full border border-sky-400/30 bg-sky-500/15 text-sky-300 shadow-sm transition hover:bg-sky-500/25">
@@ -909,35 +927,35 @@ export default function BudgetDashboard({
             </button>
           </div>
 
-          {/* RESUMO DO MÊS */}
-          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 shadow-sm">
+          {/* RESUMO DO MÊS COM PALETA COLORIDA */}
+          <section className="rounded-2xl border border-sky-500/30 bg-gradient-to-b from-sky-950/40 to-zinc-900/90 p-4 shadow-sm">
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 text-zinc-300">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full border border-sky-500/30 bg-sky-500/15 text-sky-300">
                 <CalendarDays className="h-4 w-4" />
               </span>
               <div>
                 <p className="text-sm font-bold text-white">Resumo do mês</p>
-                <p className="text-[11px] text-zinc-400">
+                <p className="text-[11px] text-sky-200/60">
                   {monthLabelNow} · {monthWeeks}/{calendarFridays} semanas
                 </p>
               </div>
             </div>
 
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-              <div>
-                <p className="text-[11px] text-zinc-500">Líquido</p>
-                <p className="mt-0.5 text-sm font-bold tabular-nums text-sky-400">
+              <div className="rounded-xl border border-sky-500/20 bg-sky-500/10 py-2">
+                <p className="text-[11px] text-sky-300/80">Líquido</p>
+                <p className="mt-0.5 text-sm font-bold tabular-nums text-sky-300">
                   {formatNzDollar(monthNet)}
                 </p>
               </div>
-              <div>
-                <p className="text-[11px] text-zinc-500">Gastos</p>
+              <div className="rounded-xl border border-red-500/20 bg-red-500/10 py-2">
+                <p className="text-[11px] text-red-300/80">Gastos</p>
                 <p className="mt-0.5 text-sm font-bold tabular-nums text-red-400">
                   {formatNzDollar(monthExpenses)}
                 </p>
               </div>
-              <div>
-                <p className="text-[11px] text-zinc-500">Economia</p>
+              <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 py-2">
+                <p className="text-[11px] text-emerald-300/80">Economia</p>
                 <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-400">
                   {formatNzDollar(monthSavings)}
                 </p>
@@ -945,16 +963,16 @@ export default function BudgetDashboard({
             </div>
           </section>
 
-          {/* RENDIMENTO ESTIMADO */}
-          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 shadow-sm">
+          {/* RENDIMENTO ESTIMADO COM PALETA COLORIDA */}
+          <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/40 to-zinc-900/90 p-4 shadow-sm">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 text-zinc-300">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
                   <TrendingUp className="h-4 w-4" />
                 </span>
                 <div>
                   <p className="text-sm font-bold text-white">Rendimento estimado</p>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-[11px] text-emerald-200/60">
                     {brl.format(totalBrl)} no CDI · {cdiAnnualPct.toFixed(2).replace(".", ",")}% a.a.
                   </p>
                 </div>
@@ -965,22 +983,22 @@ export default function BudgetDashboard({
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-3">
-                <p className="text-[11px] text-zinc-400">100% do CDI</p>
+              <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3">
+                <p className="text-[11px] text-emerald-200/70">100% do CDI</p>
                 <p className="mt-1 text-lg font-bold tabular-nums text-emerald-400">
                   +{brl.format(yield100)}
                 </p>
-                <p className="text-[10px] text-zinc-500">
+                <p className="text-[10px] text-zinc-400">
                   em 12 meses · ~{brl.format(monthly100)}/mês
                 </p>
               </div>
 
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-3">
-                <p className="text-[11px] text-zinc-400">120% do CDI</p>
-                <p className="mt-1 text-lg font-bold tabular-nums text-emerald-400">
+              <div className="rounded-xl border border-teal-500/20 bg-teal-500/10 p-3">
+                <p className="text-[11px] text-teal-200/70">120% do CDI</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-teal-300">
                   +{brl.format(yield120)}
                 </p>
-                <p className="text-[10px] text-zinc-500">
+                <p className="text-[10px] text-zinc-400">
                   em 12 meses · ~{brl.format(monthly120)}/mês
                 </p>
               </div>
@@ -1003,6 +1021,7 @@ export default function BudgetDashboard({
           onApplyToDraft={handleApplyQuickToDraft}
           onPendingChange={setPendingQuickCount}
           onToast={showMsg}
+          onExpensesChanged={refreshQuickExpenses}
           initialSplitOpen={openSplitFromHome}
         />
       )}
@@ -1010,7 +1029,6 @@ export default function BudgetDashboard({
       {/* TELA SEMANAS */}
       {view === "weeks" && (
         <div ref={topRef} onKeyDown={handleTopKeyDown} className="space-y-4">
-          {/* SELECIONE O MÊS (CARD SEPARADO) */}
           <section className="flex items-center justify-between rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/40 to-zinc-900/90 p-4 shadow-sm">
             <span className="text-xs font-bold uppercase tracking-wider text-teal-300">
               Selecione o Mês
@@ -1031,7 +1049,7 @@ export default function BudgetDashboard({
             </div>
           </section>
 
-          {/* GANHOS SEMANAIS (AZUL) */}
+          {/* GANHOS SEMANAIS */}
           <div className="rounded-2xl border border-blue-500/30 bg-gradient-to-b from-blue-950/50 to-zinc-900/90 p-5 shadow-sm">
             <div className="mb-4 border-b border-blue-500/30 pb-2 text-center">
               <h2 className="text-xs font-bold uppercase tracking-wider text-blue-300">
@@ -1100,7 +1118,7 @@ export default function BudgetDashboard({
             </div>
           </div>
 
-          {/* GASTOS SEMANAIS (VERMELHO) */}
+          {/* GASTOS SEMANAIS */}
           <div className="rounded-2xl border border-red-500/30 bg-gradient-to-b from-red-950/50 to-zinc-900/90 p-5 shadow-sm">
             <div className="mb-4 border-b border-red-500/30 pb-2 text-center">
               <h2 className="text-xs font-bold uppercase tracking-wider text-red-300">
@@ -1131,7 +1149,7 @@ export default function BudgetDashboard({
             </div>
           </div>
 
-          {/* SEMANAS REGISTRADAS (CARD SEPARADO) */}
+          {/* SEMANAS REGISTRADAS */}
           <div className="rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/50 to-zinc-900/90 p-4 shadow-sm">
             <div className="flex items-center justify-between rounded-lg bg-teal-500/10 px-3 py-2 text-xs">
               <span className="text-teal-200/80">Semanas registradas</span>
@@ -1197,7 +1215,7 @@ export default function BudgetDashboard({
         </div>
       )}
 
-      {/* TELA GRÁFICOS (SEM ALTERAÇÕES) */}
+      {/* TELA GRÁFICOS */}
       {view === "charts" && (
         <ChartsAndSummary
           rows={rows}
@@ -1208,7 +1226,7 @@ export default function BudgetDashboard({
         />
       )}
 
-      {/* TELA CARTEIRA (SEM ALTERAÇÕES) */}
+      {/* TELA CARTEIRA */}
       {view === "wallet" && (
         <WalletManager
           userId={userId}
@@ -1304,7 +1322,7 @@ export default function BudgetDashboard({
 
       <BottomToolbar
         activeView={view}
-        onSelectView={setView}
+        onSelectView={changeView}
         pendingCount={pendingQuickCount}
       />
     </div>
