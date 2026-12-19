@@ -828,15 +828,11 @@ export default function BudgetDashboard({
         </div>
       </header>
 
-      {/* TOAST */}
+      {/* TOAST BRANCO COM BORDA BRANCA E ANIMAÇÃO */}
       {savingMsg && (
         <div
           role="status"
-          className={`fixed left-1/2 top-16 z-[110] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-xl border px-4 py-2.5 text-center text-xs font-semibold shadow-2xl backdrop-blur-md ${
-            savingMsg.isError
-              ? "border-red-500/40 bg-zinc-900/95 text-red-200"
-              : "border-sky-500/40 bg-zinc-900/95 text-sky-200"
-          }`}
+          className="whv-toast fixed inset-x-0 top-4 z-[110] mx-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border-2 border-white bg-white px-4 py-3 text-center text-xs font-semibold text-zinc-900 shadow-[0_12px_40px_rgba(255,255,255,0.18)]"
         >
           {savingMsg.text}
         </div>
@@ -845,7 +841,6 @@ export default function BudgetDashboard({
       {/* TELA INÍCIO */}
       {view === "home" && (
         <div className="space-y-5">
-          {/* ECONOMIA ACUMULADA */}
           <section className="flex flex-col items-center justify-center px-4 pt-10 pb-2 text-center">
             <p className="text-xs font-semibold text-zinc-400">
               Economia acumulada · NZD
@@ -858,10 +853,8 @@ export default function BudgetDashboard({
             </p>
           </section>
 
-          {/* ESPAÇAMENTO MANTIDO */}
           <div className="h-6" />
 
-          {/* 3 BOTÕES REDONDOS */}
           <div className="mx-auto grid max-w-xs grid-cols-3 gap-3 pb-2">
             <button
               type="button"
@@ -871,7 +864,7 @@ export default function BudgetDashboard({
               }}
               className="flex flex-col items-center gap-1.5"
             >
-              <span className="flex h-14 w-14 items-center justify-center rounded-full border border-sky-400/30 bg-sky-500/15 text-sky-300 shadow-sm transition hover:bg-sky-500/25">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-white/5 text-zinc-100 shadow-sm backdrop-blur-md transition hover:bg-white/10">
                 <Plus className="h-6 w-6" />
               </span>
               <span className="text-xs font-medium text-zinc-200">Anotar</span>
@@ -885,7 +878,7 @@ export default function BudgetDashboard({
               }}
               className="flex flex-col items-center gap-1.5"
             >
-              <span className="flex h-14 w-14 items-center justify-center rounded-full border border-sky-400/30 bg-sky-500/15 text-sky-300 shadow-sm transition hover:bg-sky-500/25">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-white/5 text-zinc-100 shadow-sm backdrop-blur-md transition hover:bg-white/10">
                 <Users className="h-6 w-6" />
               </span>
               <span className="text-xs font-medium text-zinc-200">Dividir</span>
@@ -896,42 +889,41 @@ export default function BudgetDashboard({
               onClick={() => changeView("wallet")}
               className="flex flex-col items-center gap-1.5"
             >
-              <span className="flex h-14 w-14 items-center justify-center rounded-full border border-sky-400/30 bg-sky-500/15 text-sky-300 shadow-sm transition hover:bg-sky-500/25">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-white/5 text-zinc-100 shadow-sm backdrop-blur-md transition hover:bg-white/10">
                 <Wallet className="h-6 w-6" />
               </span>
               <span className="text-xs font-medium text-zinc-200">Carteira</span>
             </button>
           </div>
 
-          {/* RESUMO DO MÊS */}
-          <section className="rounded-2xl border border-sky-500/30 bg-gradient-to-b from-sky-950/40 to-zinc-900/90 p-4 shadow-sm">
+          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full border border-sky-500/30 bg-sky-500/15 text-sky-300">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-800 bg-zinc-950 text-zinc-300">
                 <CalendarDays className="h-4 w-4" />
               </span>
               <div>
                 <p className="text-sm font-bold text-white">Resumo do mês</p>
-                <p className="text-[11px] text-sky-200/60">
+                <p className="text-[11px] text-zinc-400">
                   {monthLabelNow} · {monthWeeks}/{calendarFridays} semanas
                 </p>
               </div>
             </div>
 
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl border border-sky-500/20 bg-sky-500/10 py-2">
-                <p className="text-[11px] text-sky-300/80">Líquido</p>
-                <p className="mt-0.5 text-sm font-bold tabular-nums text-sky-300">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 py-2">
+                <p className="text-[11px] text-zinc-500">Líquido</p>
+                <p className="mt-0.5 text-sm font-bold tabular-nums text-sky-400">
                   {formatNzDollar(monthNet)}
                 </p>
               </div>
-              <div className="rounded-xl border border-red-500/20 bg-red-500/10 py-2">
-                <p className="text-[11px] text-red-300/80">Gastos</p>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 py-2">
+                <p className="text-[11px] text-zinc-500">Gastos</p>
                 <p className="mt-0.5 text-sm font-bold tabular-nums text-red-400">
                   {formatNzDollar(monthExpenses)}
                 </p>
               </div>
-              <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 py-2">
-                <p className="text-[11px] text-emerald-300/80">Economia</p>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 py-2">
+                <p className="text-[11px] text-zinc-500">Economia</p>
                 <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-400">
                   {formatNzDollar(monthSavings)}
                 </p>
@@ -979,7 +971,6 @@ export default function BudgetDashboard({
             </div>
           </section>
 
-          {/* GANHOS SEMANAIS */}
           <div className="rounded-2xl border border-blue-500/30 bg-gradient-to-b from-blue-950/50 to-zinc-900/90 p-5 shadow-sm">
             <div className="mb-4 border-b border-blue-500/30 pb-2 text-center">
               <h2 className="text-xs font-bold uppercase tracking-wider text-blue-300">
@@ -1048,7 +1039,6 @@ export default function BudgetDashboard({
             </div>
           </div>
 
-          {/* GASTOS SEMANAIS */}
           <div className="rounded-2xl border border-red-500/30 bg-gradient-to-b from-red-950/50 to-zinc-900/90 p-5 shadow-sm">
             <div className="mb-4 border-b border-red-500/30 pb-2 text-center">
               <h2 className="text-xs font-bold uppercase tracking-wider text-red-300">
@@ -1079,7 +1069,6 @@ export default function BudgetDashboard({
             </div>
           </div>
 
-          {/* SEMANAS REGISTRADAS */}
           <div className="rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/50 to-zinc-900/90 p-4 shadow-sm">
             <div className="flex items-center justify-between rounded-lg bg-teal-500/10 px-3 py-2 text-xs">
               <span className="text-teal-200/80">Semanas registradas</span>

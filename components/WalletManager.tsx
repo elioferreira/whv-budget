@@ -72,7 +72,6 @@ export default function WalletManager({
   const [revTags, setRevTags] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // CDB
   const [investments, setInvestments] = useState<CdbInvestment[]>([]);
   const [cdiAnnualText, setCdiAnnualText] = useState("13.65");
   const [institution, setInstitution] = useState("");
@@ -183,7 +182,6 @@ export default function WalletManager({
     });
 
     const totalYield = totalCurrent - totalInvested;
-
     return { rows, totalInvested, totalCurrent, totalYield };
   }, [investments, cdiAnnual]);
 
@@ -192,7 +190,6 @@ export default function WalletManager({
   const caixaNzd = totalBudgetSavings - cdbInNzd;
   const caixaBrlEquiv = caixaNzd * rateSafe;
 
-  // ================= ACERTO DO GRUPO =================
   const groupBalances = useMemo(() => {
     const bal: Record<string, number> = {};
     members.forEach((m) => (bal[m.id] = 0));
@@ -276,19 +273,22 @@ export default function WalletManager({
   });
 
   return (
-    <div className="space-y-5 pb-32">
-      {/* 1. ACERTO DO GRUPO */}
-      <section className="rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-950/40 to-zinc-900/90 p-5 shadow-sm">
-        <div className="flex items-center justify-between border-b border-indigo-500/20 pb-3">
+    <div className="space-y-6 pb-28">
+      {/* 1 · ACERTO DO GRUPO */}
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 shadow-sm">
+        <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
           <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-zinc-800 text-[10px] font-bold text-zinc-300">
+              1
+            </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-300">
               <Users className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-300">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
                 Acerto do grupo
               </h2>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[11px] text-zinc-500">
                 Saldo líquido entre os participantes
               </p>
             </div>
@@ -369,7 +369,7 @@ export default function WalletManager({
         </div>
 
         <div className="mt-4">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-indigo-300/80">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
             Transferências sugeridas para zerar
           </p>
 
@@ -423,16 +423,19 @@ export default function WalletManager({
         </div>
       </section>
 
-      {/* 2. INVESTIMENTOS CDB */}
-      <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/40 to-zinc-900/90 p-4 shadow-sm">
-        <div className="flex items-start justify-between gap-2 border-b border-emerald-500/20 pb-3">
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
+      {/* 2 · INVESTIMENTOS CDB */}
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
+        <div className="flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-zinc-800 text-[10px] font-bold text-zinc-300">
+              2
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-300">
               <TrendingUp className="h-4 w-4" />
             </span>
             <div>
               <h2 className="text-sm font-bold text-white">Investimentos CDB (R$)</h2>
-              <p className="text-[11px] text-emerald-200/60">
+              <p className="text-[11px] text-zinc-500">
                 Rendimento calculado automaticamente todo dia
               </p>
             </div>
@@ -444,7 +447,6 @@ export default function WalletManager({
           </div>
         </div>
 
-        {/* COTAÇÃO e CDI */}
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2 text-xs">
             <span className="text-zinc-400">Cotação NZD → BRL</span>
@@ -469,32 +471,30 @@ export default function WalletManager({
           </div>
         </div>
 
-        {/* TOTAIS CDB */}
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3">
-            <p className="text-[11px] text-emerald-200/70">Valor atual (R$)</p>
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
+            <p className="text-[11px] text-zinc-500">Valor atual (R$)</p>
             <p className="mt-1 text-lg font-bold tabular-nums text-emerald-400">
               {formatBrl(cdbComputed.totalCurrent)}
             </p>
-            <p className="text-[10px] text-zinc-400">
+            <p className="text-[10px] text-zinc-500">
               Investido: {formatBrl(cdbComputed.totalInvested)}
             </p>
           </div>
 
-          <div className="rounded-xl border border-teal-500/20 bg-teal-500/10 p-3">
-            <p className="text-[11px] text-teal-200/70">Rendimento acumulado</p>
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
+            <p className="text-[11px] text-zinc-500">Rendimento acumulado</p>
             <p className="mt-1 text-lg font-bold tabular-nums text-teal-300">
               +{formatBrl(cdbComputed.totalYield)}
             </p>
-            <p className="text-[10px] text-zinc-400">
+            <p className="text-[10px] text-zinc-500">
               ≈ {formatNzDollar(cdbInNzd)} NZD
             </p>
           </div>
         </div>
 
-        {/* ADICIONAR CDB */}
         <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
             Adicionar CDB
           </p>
 
@@ -542,7 +542,6 @@ export default function WalletManager({
           </div>
         </div>
 
-        {/* LISTA CDB */}
         {cdbComputed.rows.length > 0 && (
           <div className="mt-3 space-y-2">
             {cdbComputed.rows.map((inv) => (
@@ -551,14 +550,14 @@ export default function WalletManager({
                 className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2.5"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-emerald-300">
                     <Landmark className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-xs font-semibold text-zinc-100">
                       {inv.institution}
                     </p>
-                    <p className="text-[10px] text-zinc-400">
+                    <p className="text-[10px] text-zinc-500">
                       {inv.cdiPercent}% CDI · {inv.days} {inv.days === 1 ? "dia" : "dias"} rendendo
                     </p>
                   </div>
@@ -587,27 +586,30 @@ export default function WalletManager({
         )}
       </section>
 
-      {/* 3. CAIXA NZD (CALCULADO AUTOMATICAMENTE) */}
-      <section className="rounded-2xl border border-sky-500/30 bg-gradient-to-b from-sky-950/40 to-zinc-900/90 p-4 shadow-sm">
-        <div className="flex items-center gap-3 border-b border-sky-500/20 pb-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-sky-500/30 bg-sky-500/15 text-sky-300">
+      {/* 3 · CAIXA NA NOVA ZELÂNDIA */}
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
+        <div className="flex items-center gap-2.5 border-b border-zinc-800 pb-3">
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-zinc-800 text-[10px] font-bold text-zinc-300">
+            3
+          </span>
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-500/15 text-sky-300">
             <Wallet className="h-4 w-4" />
           </span>
           <div>
             <h2 className="text-sm font-bold text-white">Caixa na Nova Zelândia</h2>
-            <p className="text-[11px] text-sky-200/60">
+            <p className="text-[11px] text-zinc-500">
               Economia do orçamento menos o que já está investido em CDB
             </p>
           </div>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <div className="rounded-xl border border-sky-500/20 bg-sky-500/10 p-3">
-            <p className="text-[11px] text-sky-200/70">Ainda em caixa (NZD)</p>
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
+            <p className="text-[11px] text-zinc-500">Ainda em caixa (NZD)</p>
             <p className="mt-1 text-xl font-bold tabular-nums text-sky-300">
               {formatNzDollar(caixaNzd)}
             </p>
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-[11px] text-zinc-500">
               ≈ {formatBrl(caixaBrlEquiv)}
             </p>
           </div>
@@ -625,7 +627,7 @@ export default function WalletManager({
                 −{formatNzDollar(cdbInNzd)}
               </span>
             </div>
-            <div className="mt-2 border-t border-zinc-800 pt-1.5 flex justify-between font-bold">
+            <div className="mt-2 flex justify-between border-t border-zinc-800 pt-1.5 font-bold">
               <span className="text-zinc-300">Caixa NZD</span>
               <span className="text-sky-300">{formatNzDollar(caixaNzd)}</span>
             </div>
