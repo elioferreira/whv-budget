@@ -4,23 +4,34 @@
 
 html,
 body {
-  background-color: #000000 !important;
+  background-color: #09090b !important;
   color: #fafafa;
   overscroll-behavior-y: none;
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Garante que no app instalado no iPhone o conteúdo comece abaixo do notch/Dynamic Island */
+@media (display-mode: standalone) {
+  .whv-standalone-top {
+    padding-top: max(env(safe-area-inset-top), 54px) !important;
+  }
+}
+
+.ios-standalone .whv-standalone-top {
+  padding-top: max(env(safe-area-inset-top), 54px) !important;
+}
+
 @keyframes whvToastIn {
   0% {
     opacity: 0;
-    transform: translateY(-14px) scale(0.97);
+    transform: translate(-50%, 8px) scale(0.96);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate(-50%, 0) scale(1);
   }
 }
 
 .whv-toast {
-  animation: whvToastIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: whvToastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
 }

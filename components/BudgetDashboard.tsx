@@ -215,9 +215,17 @@ function computeRowsFrozen(
   return rows;
 }
 
-function SilverTitle({ animate = true }: { animate?: boolean }) {
+function SilverTitle({
+  animate = true,
+  large = false,
+}: {
+  animate?: boolean;
+  large?: boolean;
+}) {
   const fullText = "WHV Finance";
-  const [visibleCount, setVisibleCount] = useState(animate ? 0 : fullText.length);
+  const [visibleCount, setVisibleCount] = useState(
+    animate ? 0 : fullText.length
+  );
 
   useEffect(() => {
     if (!animate) {
@@ -239,7 +247,11 @@ function SilverTitle({ animate = true }: { animate?: boolean }) {
   const financePart = shown.slice(3);
 
   return (
-    <span className="inline-flex items-baseline whitespace-nowrap text-[22px] leading-none tracking-[-0.02em] sm:text-[26px]">
+    <span
+      className={`inline-flex items-baseline whitespace-nowrap tracking-[-0.02em] ${
+        large ? "text-4xl sm:text-5xl" : "text-[22px] sm:text-[26px]"
+      }`}
+    >
       <span className="bg-gradient-to-b from-zinc-50 via-zinc-300 to-zinc-500 bg-clip-text font-extrabold text-transparent">
         {whvPart}
       </span>
@@ -250,35 +262,6 @@ function SilverTitle({ animate = true }: { animate?: boolean }) {
         <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-zinc-300 align-middle" />
       )}
     </span>
-  );
-}
-
-function NzFlagCircle({ className = "h-10 w-10" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 60 60" className={className} aria-label="Nova Zelândia" role="img">
-      <defs>
-        <clipPath id="nzCircleMain">
-          <circle cx="30" cy="30" r="30" />
-        </clipPath>
-      </defs>
-      <g clipPath="url(#nzCircleMain)">
-        <rect width="60" height="60" fill="#00247d" />
-        <g>
-          <rect width="30" height="30" fill="#012169" />
-          <path d="M0,0 L30,30 M30,0 L0,30" stroke="#fff" strokeWidth="6" />
-          <path d="M0,0 L30,30 M30,0 L0,30" stroke="#c8102e" strokeWidth="2.5" />
-          <path d="M15,0 V30 M0,15 H30" stroke="#fff" strokeWidth="10" />
-          <path d="M15,0 V30 M0,15 H30" stroke="#c8102e" strokeWidth="6" />
-        </g>
-        <g fill="#c8102e" stroke="#fff" strokeWidth="1">
-          <circle cx="45" cy="15" r="2.6" />
-          <circle cx="50" cy="30" r="2.2" />
-          <circle cx="44" cy="43" r="2.6" />
-          <circle cx="36" cy="32" r="2.1" />
-        </g>
-      </g>
-      <circle cx="30" cy="30" r="29" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="2" />
-    </svg>
   );
 }
 
@@ -605,7 +588,7 @@ export default function BudgetDashboard({
 
   function showMsg(text: string, isError = false) {
     setSavingMsg({ text, isError });
-    setTimeout(() => setSavingMsg(null), 3500);
+    setTimeout(() => setSavingMsg(null), 3200);
   }
 
   function changeView(nextView: AppView) {
@@ -837,13 +820,10 @@ export default function BudgetDashboard({
 
   if (loading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-black">
+      <div className="flex min-h-dvh items-center justify-center bg-zinc-950 px-4">
         <div className="flex flex-col items-center">
-          <div className="mb-4">
-            <NzFlagCircle className="h-16 w-16 shadow-lg" />
-          </div>
-          <SilverTitle animate={false} />
-          <p className="mt-1.5 text-[11px] font-medium tracking-[-0.01em] text-zinc-400">
+          <SilverTitle animate={false} large />
+          <p className="mt-2 bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text text-sm font-medium tracking-[-0.01em] text-transparent sm:text-base">
             New Zealand • 2027/2028
           </p>
         </div>
@@ -853,20 +833,15 @@ export default function BudgetDashboard({
 
   return (
     <div className="relative space-y-5 pb-24">
-      {/* HEADER */}
+      {/* HEADER SEM BANDEIRA */}
       <header className="whv-header-enter relative z-[60] flex items-center justify-between gap-3 border-b border-zinc-900 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="whv-flag shrink-0">
-            <NzFlagCircle className="h-10 w-10 shadow-md" />
+        <div className="flex flex-col justify-center">
+          <div className="min-h-[22px] sm:min-h-[26px]">
+            <SilverTitle animate />
           </div>
-          <div className="flex flex-col justify-center">
-            <div className="min-h-[22px] sm:min-h-[26px]">
-              <SilverTitle animate />
-            </div>
-            <p className="mt-1 whitespace-nowrap text-[10px] font-medium leading-none tracking-[-0.01em] text-zinc-400 sm:text-[11px]">
-              New Zealand • 2027/2028
-            </p>
-          </div>
+          <p className="mt-1 whitespace-nowrap bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text text-[10px] font-medium leading-none tracking-[-0.01em] text-transparent sm:text-[11px]">
+            New Zealand • 2027/2028
+          </p>
         </div>
 
         <div className="relative z-[70]">
@@ -931,11 +906,15 @@ export default function BudgetDashboard({
         </div>
       </header>
 
-      {/* TOAST BRANCO COM BORDA BRANCA */}
-      {savingMsg && (
+      {/* TOAST CARD PEQUENO TEAL ACIMA DA TOOLBAR */}
+      {savingMsg !== null && (
         <div
           role="status"
-          className="whv-toast fixed inset-x-0 top-4 z-[110] mx-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border-2 border-white bg-white px-4 py-3 text-center text-xs font-semibold text-zinc-900 shadow-[0_12px_40px_rgba(255,255,255,0.18)]"
+          className={`whv-toast fixed bottom-[calc(env(safe-area-inset-bottom,0px)+78px)] left-1/2 z-[110] w-auto max-w-[85vw] rounded-xl border px-3.5 py-2 text-center text-[11px] font-semibold shadow-lg backdrop-blur-md ${
+            savingMsg.isError
+              ? "border-red-500/40 bg-red-950/95 text-red-200"
+              : "border-teal-500/40 bg-teal-950/95 text-teal-200"
+          }`}
         >
           {savingMsg.text}
         </div>
@@ -1354,7 +1333,7 @@ export default function BudgetDashboard({
         />
       )}
 
-      {/* MODAIS */}
+      {/* MODAL DE ENCERRAR MÊS */}
       {showCloseModal && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
@@ -1395,6 +1374,7 @@ export default function BudgetDashboard({
         </div>
       )}
 
+      {/* MODAL DE APAGAR MÊS */}
       {deleteTargetMonth && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-red-500/40 bg-zinc-900 p-6 shadow-2xl">

@@ -34,7 +34,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: "#000000",
+  themeColor: "#09090b",
   colorScheme: "dark",
 };
 
@@ -50,11 +50,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className="dark bg-black" suppressHydrationWarning>
-      <body className={`${geistSans.className} bg-black antialiased`}>
+    <html lang="pt-BR" className="dark bg-zinc-950" suppressHydrationWarning>
+      <body className={`${geistSans.className} bg-zinc-950 antialiased`}>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("whv:theme");if(t==="light"){document.documentElement.classList.remove("dark");document.documentElement.classList.add("light");}else{document.documentElement.classList.add("dark");document.documentElement.classList.remove("light");}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem("whv:theme");if(t==="light"){document.documentElement.classList.remove("dark");document.documentElement.classList.add("light");}else{document.documentElement.classList.add("dark");document.documentElement.classList.remove("light");}if(window.navigator.standalone){document.documentElement.classList.add("ios-standalone");}}catch(e){}})();`,
           }}
         />
         {children}
