@@ -12,14 +12,13 @@ import {
   Wifi,
   Sparkles,
   Package,
-  ExternalLink,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { GroupMember, QuickExpenseItem, QuickCategoryKey } from "@/types/budget";
 
 type BrApplication = {
   id: string;
-  date: string; // YYYY-MM-DD
+  date: string;
   institution: string;
   amountBrl: number;
   cdiPercent: number;
@@ -102,6 +101,7 @@ type Props = {
   onToast: (text: string, isError?: boolean) => void;
   onRefreshExpenses: () => Promise<void>;
   onExchangeRateChange: (v: number) => void;
+  initialTab?: "brasil" | "amigos";
 };
 
 export default function WalletManager({
@@ -113,10 +113,15 @@ export default function WalletManager({
   onToast,
   onRefreshExpenses,
   onExchangeRateChange,
+  initialTab = "brasil",
 }: Props) {
   const supabase = createClient();
 
-  const [tab, setTab] = useState<"brasil" | "amigos">("brasil");
+  const [tab, setTab] = useState<"brasil" | "amigos">(initialTab);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   // Estado Brasil
   const [applications, setApplications] = useState<BrApplication[]>([]);
@@ -145,7 +150,6 @@ export default function WalletManager({
     setSimRateText(String(exchangeRate || 3.03));
   }, [exchangeRate]);
 
-  const selicPct = 13.75;
   const cdiPct = 13.65;
 
   const appliedTotalBrl = useMemo(
@@ -174,7 +178,7 @@ export default function WalletManager({
 
   const effectiveCdiPct = useMemo(() => {
     const pct = parseNumber(applyCdiPctText) || 102;
-    return (cdiPct * (pct / 100));
+    return cdiPct * (pct / 100);
   }, [applyCdiPctText]);
 
   function handleSimRateChange(val: string) {
@@ -236,15 +240,6 @@ export default function WalletManager({
   }, [members]);
 
   const detailedDebts = useMemo(() => {
-    type DebtItem = {
-      expenseId: string;
-      description: string;
-      category: QuickCategoryKey;
-      amount: number;
-      date: string;
-    };
-
-    // friendId -> { theyOweMe: number, iOweThem: number, items: Array<{ type: 'receive'|'pay', ... }> }
     const map: Record<
       string,
       {
@@ -270,7 +265,6 @@ export default function WalletManager({
       const share = Number(ex.amount) / participants.length;
 
       if (ex.paid_by === userId) {
-        // I paid, others owe me
         participants.forEach((pid) => {
           if (pid === userId) return;
           if (!map[pid]) map[pid] = { theyOweMe: 0, iOweThem: 0, items: [] };
@@ -285,7 +279,6 @@ export default function WalletManager({
           });
         });
       } else if (participants.includes(userId)) {
-        // Someone else paid and I'm in split
         const payer = ex.paid_by;
         if (!map[payer]) map[payer] = { theyOweMe: 0, iOweThem: 0, items: [] };
         map[payer].iOweThem += share;
@@ -365,7 +358,6 @@ export default function WalletManager({
 
   return (
     <div className="space-y-4 pb-28">
-      {/* ABAS BRASIL / AMIGOS */}
       <div className="grid grid-cols-2 gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-1">
         <button
           type="button"
@@ -393,7 +385,6 @@ export default function WalletManager({
 
       {tab === "brasil" && (
         <div className="space-y-4">
-          {/* CARD RESUMO RECEBIDO NZD -> APLICADO BRASIL */}
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
             <div className="relative grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
@@ -431,7 +422,6 @@ export default function WalletManager({
             </p>
           </section>
 
-          {/* CONVERSÃO NZD -> BRL */}
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
             <h2 className="text-sm font-bold text-white">Conversão NZD → BRL</h2>
             <p className="text-[11px] text-zinc-400">
@@ -477,7 +467,6 @@ export default function WalletManager({
             </div>
           </section>
 
-          {/* APLICAR NO BRASIL */}
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
             <h2 className="text-sm font-bold text-white">Aplicar no Brasil</h2>
             <p className="text-[11px] text-zinc-400">
@@ -546,7 +535,6 @@ export default function WalletManager({
             </button>
           </section>
 
-          {/* RENDIMENTO NO BRASIL */}
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
             <h2 className="text-sm font-bold text-white">Rendimento no Brasil</h2>
             <p className="text-[11px] text-zinc-400">
@@ -594,7 +582,6 @@ export default function WalletManager({
 
       {tab === "amigos" && (
         <div className="space-y-4">
-          {/* RESUMO A PAGAR / A RECEBER */}
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
             <h2 className="text-sm font-bold text-white">Acerto com os amigos</h2>
             <p className="text-[11px] text-zinc-400">
@@ -646,7 +633,6 @@ export default function WalletManager({
                   key={friend.friendId}
                   className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70 shadow-sm"
                 >
-                  {/* CABEÇALHO DO AMIGO */}
                   <div className="flex items-center justify-between border-b border-zinc-800 p-4">
                     <div className="flex items-center gap-3">
                       <span
@@ -679,7 +665,6 @@ export default function WalletManager({
                     </p>
                   </div>
 
-                  {/* ITENS */}
                   <div className="divide-y divide-zinc-800/70 px-4">
                     {friend.items.map((it, idx) => {
                       const Icon = CAT_ICONS[it.category] ?? ShoppingCart;
@@ -716,7 +701,6 @@ export default function WalletManager({
                     })}
                   </div>
 
-                  {/* AÇÕES */}
                   <div className="space-y-2.5 border-t border-zinc-800 p-4">
                     {iOwe && (
                       <>

@@ -12,12 +12,7 @@ import {
   Wallet,
   CalendarDays,
   Check,
-  Fuel,
-  Tent,
-  ShoppingCart,
-  Wifi,
-  Sparkles,
-  Package,
+  TrendingUp,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -73,6 +68,15 @@ type Snapshot = {
   acc_net: number;
 };
 
+type BrApp = {
+  id: string;
+  date: string;
+  institution: string;
+  amountBrl: number;
+  cdiPercent: number;
+  createdAt: string;
+};
+
 const numberBR = new Intl.NumberFormat("pt-BR", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -102,6 +106,12 @@ function parseNumber(str: string): number {
 
 function formatDisplay(num: number): string {
   return String(num).replace(".", ",");
+}
+
+function daysBetweenDate(dateStr: string): number {
+  const d = new Date(dateStr + "T00:00:00");
+  if (Number.isNaN(d.getTime())) return 0;
+  return Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000));
 }
 
 function NumberInput({
@@ -272,6 +282,7 @@ export default function BudgetDashboard({
   const topRef = useRef<HTMLDivElement>(null);
 
   const [view, setView] = useState<AppView>("home");
+  const [walletTab, setWalletTab] = useState<"brasil" | "amigos">("brasil");
   const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [pendingQuickCount, setPendingQuickCount] = useState(0);
@@ -279,6 +290,7 @@ export default function BudgetDashboard({
   const [lastWeekTotals, setLastWeekTotals] = useState<Record<QuickCategoryKey, number>>({
     fuel: 0, camping: 0, food: 0, internet: 0, leisure: 0, contingencies: 0,
   });
+  const [brApps, setBrApps] = useState<BrApp[]>([]);
 
   const [fixed, setFixed] = useState<FixedData>(DEFAULT_FIXED);
   const [entries, setEntries] = useState<Record<string, MonthEntry>>({});
@@ -296,6 +308,22 @@ export default function BudgetDashboard({
     const saved = localStorage.getItem("whv:theme");
     if (saved === "light" || saved === "dark") setTheme(saved);
   }, []);
+
+  // Carrega aplicações BR sempre que entra na Home
+  useEffect(() => {
+    if (view !== "home") return;
+    try {
+      const raw = localStorage.getItem(`whv:br_applications:${userId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setBrApps(parsed);
+      } else {
+        setBrApps([]);
+      }
+    } catch {
+      setBrApps([]);
+    }
+  }, [userId, view, quickExpenses]);
 
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
@@ -755,6 +783,48 @@ export default function BudgetDashboard({
   const monthSavings = selectedRow?.savings ?? 0;
   const monthWeeks = currentEntry.weeks ?? 0;
 
+  // Resumo Brasil na Home
+  const brHomeSummary = useMemo(() => {
+    const cdiPct = 13.65;
+    const applied = brApps.reduce((s, a) => s + Number(a.amountBrl || 0), 0);
+    const current = brApps.reduce((s, app) => {
+      const days = daysBetweenDate(app.date);
+      const annualRate = (cdiPct / 100) * (Number(app.cdiPercent) / 100);
+      const dailyRate = Math.pow(1 + annualRate, 1 / 365) - 1;
+      return s + Number(app.amountBrl || 0) * Math.pow(1 + dailyRate, days);
+    }, 0);
+    return { applied, current, yieldVal: Math.max(0, current - applied) };
+  }, [brApps]);
+
+  // Resumo Amigos na Home
+  const friendsHomeSummary = useMemo(() => {
+    let iOwe = 0;
+    let theyOwe = 0;
+    const pendingFriendIds = new Set<string>();
+
+    quickExpenses.forEach((ex) => {
+      if (ex.settled) return;
+      if (!ex.split_with || ex.split_with.length === 0) return;
+      const participants = Array.from(new Set([ex.paid_by, ...ex.split_with]));
+      if (participants.length < 2) return;
+      const share = Number(ex.amount) / participants.length;
+
+      if (ex.paid_by === userId) {
+        participants.forEach((pid) => {
+          if (pid === userId) return;
+          theyOwe += share;
+          pendingFriendIds.add(pid);
+        });
+      } else if (participants.includes(userId)) {
+        iOwe += share;
+        pendingFriendIds.add(ex.paid_by);
+      }
+    });
+
+    const net = theyOwe - iOwe;
+    return { iOwe, theyOwe, net, count: pendingFriendIds.size };
+  }, [quickExpenses, userId]);
+
   if (loading) {
     return <p className="p-6 text-sm text-zinc-500">Carregando orçamento...</p>;
   }
@@ -839,7 +909,7 @@ export default function BudgetDashboard({
         </div>
       </header>
 
-      {/* TOAST BRANCO COM BORDA BRANCA E ANIMAÇÃO */}
+      {/* TOAST BRANCO COM BORDA BRANCA */}
       {savingMsg && (
         <div
           role="status"
@@ -897,7 +967,10 @@ export default function BudgetDashboard({
 
             <button
               type="button"
-              onClick={() => changeView("wallet")}
+              onClick={() => {
+                setWalletTab("brasil");
+                changeView("wallet");
+              }}
               className="flex flex-col items-center gap-1.5"
             >
               <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-zinc-900 text-zinc-100 shadow-sm transition hover:bg-zinc-800">
@@ -907,6 +980,7 @@ export default function BudgetDashboard({
             </button>
           </div>
 
+          {/* RESUMO DO MÊS */}
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-800 bg-zinc-950 text-zinc-300">
@@ -941,6 +1015,95 @@ export default function BudgetDashboard({
               </div>
             </div>
           </section>
+
+          {/* NOVOS CARDS: BRASIL + AMIGOS */}
+          <div
+            className={`grid gap-3 ${
+              friendsHomeSummary.count > 0 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"
+            }`}
+          >
+            {/* Card Brasil */}
+            <button
+              type="button"
+              onClick={() => {
+                setWalletTab("brasil");
+                changeView("wallet");
+              }}
+              className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left shadow-sm transition hover:bg-zinc-900"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
+                    <TrendingUp className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-bold text-white">Brasil · CDI</p>
+                    <p className="text-[11px] text-zinc-400">
+                      {brHomeSummary.applied > 0
+                        ? `Atual ${brl.format(brHomeSummary.current)}`
+                        : "Nenhuma aplicação ainda"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 flex items-end justify-between gap-2">
+                <div>
+                  <p className="text-[11px] text-zinc-500">Aplicado</p>
+                  <p className="text-base font-black tabular-nums text-white">
+                    {brl.format(brHomeSummary.applied)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[11px] text-zinc-500">Rendimento</p>
+                  <p className="text-base font-black tabular-nums text-emerald-400">
+                    +{brl.format(brHomeSummary.yieldVal)}
+                  </p>
+                </div>
+              </div>
+            </button>
+
+            {/* Card Amigos (apenas se houver pendência) */}
+            {friendsHomeSummary.count > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setWalletTab("amigos");
+                  changeView("wallet");
+                }}
+                className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left shadow-sm transition hover:bg-zinc-900"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full border border-indigo-500/30 bg-indigo-500/15 text-indigo-300">
+                      <Users className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold text-white">Amigos · Acerto</p>
+                      <p className="text-[11px] text-zinc-400">
+                        Pendente com {friendsHomeSummary.count}{" "}
+                        {friendsHomeSummary.count === 1 ? "amigo" : "amigos"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex items-end justify-between gap-2">
+                  <p
+                    className={`text-base font-black tabular-nums ${
+                      friendsHomeSummary.net >= 0
+                        ? "text-emerald-400"
+                        : "text-red-400"
+                    }`}
+                  >
+                    {friendsHomeSummary.net >= 0
+                      ? `Te devem ${formatNzDollar(friendsHomeSummary.net)}`
+                      : `Você deve ${formatNzDollar(Math.abs(friendsHomeSummary.net))}`}
+                  </p>
+                </div>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -959,11 +1122,10 @@ export default function BudgetDashboard({
         />
       )}
 
-      {/* TELA SEMANAS — LAYOUT EXATO DA IMAGEM 3 */}
+      {/* TELA SEMANAS */}
       {view === "weeks" && (
         <div ref={topRef} onKeyDown={handleTopKeyDown} className="space-y-3">
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
-            {/* SELECIONE O MÊS */}
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">
                 Selecione o Mês
@@ -984,7 +1146,6 @@ export default function BudgetDashboard({
               </div>
             </div>
 
-            {/* GANHOS SEMANAIS */}
             <div className="mt-4 rounded-2xl border border-blue-500/30 bg-gradient-to-b from-blue-950/60 to-blue-950/20 p-4">
               <div className="mb-3 border-b border-blue-500/30 pb-2 text-center">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-blue-300">
@@ -1053,7 +1214,6 @@ export default function BudgetDashboard({
               </div>
             </div>
 
-            {/* GASTOS SEMANAIS */}
             <div className="mt-3 rounded-2xl border border-red-500/30 bg-gradient-to-b from-red-950/60 to-red-950/20 p-4">
               <div className="mb-3 border-b border-red-500/30 pb-2 text-center">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-red-300">
@@ -1082,7 +1242,6 @@ export default function BudgetDashboard({
               </div>
             </div>
 
-            {/* SEMANAS REGISTRADAS */}
             <div className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-950/70 p-3.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-zinc-200">Semanas registradas</span>
@@ -1171,6 +1330,7 @@ export default function BudgetDashboard({
           onToast={showMsg}
           onRefreshExpenses={refreshQuickExpenses}
           onExchangeRateChange={(v) => saveFixedField("exchange_rate", v)}
+          initialTab={walletTab}
         />
       )}
 
