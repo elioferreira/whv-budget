@@ -8,9 +8,19 @@ body {
   color: #fafafa;
   overscroll-behavior-y: none;
   -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
-/* Garante que no app instalado no iPhone o conteúdo comece abaixo do notch/Dynamic Island */
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 @media (display-mode: standalone) {
   .whv-standalone-top {
     padding-top: max(env(safe-area-inset-top), 54px) !important;

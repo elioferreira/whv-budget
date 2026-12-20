@@ -215,14 +215,14 @@ function computeRowsFrozen(
   return rows;
 }
 
-function SilverTitle({
+function BrandLogo({
   animate = true,
   large = false,
 }: {
   animate?: boolean;
   large?: boolean;
 }) {
-  const fullText = "WHV Finance";
+  const fullText = "WHVFinance";
   const [visibleCount, setVisibleCount] = useState(
     animate ? 0 : fullText.length
   );
@@ -247,21 +247,33 @@ function SilverTitle({
   const financePart = shown.slice(3);
 
   return (
-    <span
-      className={`inline-flex items-baseline whitespace-nowrap tracking-[-0.02em] ${
-        large ? "text-4xl sm:text-5xl" : "text-[22px] sm:text-[26px]"
-      }`}
-    >
-      <span className="bg-gradient-to-b from-zinc-50 via-zinc-300 to-zinc-500 bg-clip-text font-extrabold text-transparent">
-        {whvPart}
-      </span>
-      <span className="bg-gradient-to-b from-zinc-200 via-zinc-400 to-zinc-600 bg-clip-text font-light text-transparent">
-        {financePart}
-      </span>
-      {visibleCount < fullText.length && (
-        <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-zinc-300 align-middle" />
-      )}
-    </span>
+    <div className="inline-flex flex-col items-stretch select-none">
+      <div
+        className={`flex items-baseline whitespace-nowrap leading-none tracking-[-0.02em] ${
+          large ? "text-4xl sm:text-5xl" : "text-[22px] sm:text-[26px]"
+        }`}
+      >
+        <span className="bg-gradient-to-b from-zinc-50 via-zinc-300 to-zinc-500 bg-clip-text font-extrabold text-transparent">
+          {whvPart}
+        </span>
+        <span className="bg-gradient-to-b from-zinc-200 via-zinc-400 to-zinc-600 bg-clip-text font-light text-transparent">
+          {financePart}
+        </span>
+        {visibleCount < fullText.length && (
+          <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-zinc-300 align-middle" />
+        )}
+      </div>
+
+      <div
+        className={`flex w-full items-center justify-between bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text font-medium leading-none text-transparent ${
+          large ? "mt-1.5 text-xs sm:text-sm" : "mt-[2px] text-[9.5px] sm:text-[10.5px]"
+        }`}
+      >
+        <span>New Zealand</span>
+        <span>•</span>
+        <span>2027/2028</span>
+      </div>
+    </div>
   );
 }
 
@@ -820,29 +832,19 @@ export default function BudgetDashboard({
 
   if (loading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-zinc-950 px-4">
-        <div className="flex flex-col items-center">
-          <SilverTitle animate={false} large />
-          <p className="mt-2 bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text text-sm font-medium tracking-[-0.01em] text-transparent sm:text-base">
-            New Zealand • 2027/2028
-          </p>
+      <div className="flex min-h-[100dvh] w-full items-center justify-center bg-zinc-950 px-4">
+        <div className="mx-auto flex w-full flex-col items-center justify-center">
+          <BrandLogo animate={false} large />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="relative space-y-5 pb-24">
-      {/* HEADER SEM BANDEIRA */}
+    <div className="relative space-y-5 pb-28">
+      {/* HEADER */}
       <header className="whv-header-enter relative z-[60] flex items-center justify-between gap-3 border-b border-zinc-900 pb-4">
-        <div className="flex flex-col justify-center">
-          <div className="min-h-[22px] sm:min-h-[26px]">
-            <SilverTitle animate />
-          </div>
-          <p className="mt-1 whitespace-nowrap bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text text-[10px] font-medium leading-none tracking-[-0.01em] text-transparent sm:text-[11px]">
-            New Zealand • 2027/2028
-          </p>
-        </div>
+        <BrandLogo animate />
 
         <div className="relative z-[70]">
           <button
@@ -906,17 +908,23 @@ export default function BudgetDashboard({
         </div>
       </header>
 
-      {/* TOAST CARD PEQUENO TEAL ACIMA DA TOOLBAR */}
+      {/* TOAST PRATEADO */}
       {savingMsg !== null && (
         <div
           role="status"
-          className={`whv-toast fixed bottom-[calc(env(safe-area-inset-bottom,0px)+78px)] left-1/2 z-[110] w-auto max-w-[85vw] rounded-xl border px-3.5 py-2 text-center text-[11px] font-semibold shadow-lg backdrop-blur-md ${
+          className={`whv-toast fixed bottom-[calc(env(safe-area-inset-bottom,0px)+92px)] left-1/2 z-[110] w-auto max-w-[85vw] rounded-2xl border px-4 py-2.5 text-center text-xs font-semibold shadow-[0_12px_32px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-xl ${
             savingMsg.isError
-              ? "border-red-500/40 bg-red-950/95 text-red-200"
-              : "border-teal-500/40 bg-teal-950/95 text-teal-200"
+              ? "border-red-400/40 bg-zinc-900/90 text-red-200"
+              : "border-zinc-300/30 bg-zinc-900/90"
           }`}
         >
-          {savingMsg.text}
+          {savingMsg.isError ? (
+            savingMsg.text
+          ) : (
+            <span className="bg-gradient-to-b from-zinc-50 via-zinc-200 to-zinc-400 bg-clip-text font-bold text-transparent">
+              {savingMsg.text}
+            </span>
+          )}
         </div>
       )}
 
