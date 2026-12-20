@@ -215,26 +215,39 @@ function computeRowsFrozen(
   return rows;
 }
 
-function AnimatedTitle() {
+function SilverTitle({ animate = true }: { animate?: boolean }) {
   const fullText = "WHV Finance";
-  const [visibleCount, setVisibleCount] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(animate ? 0 : fullText.length);
 
   useEffect(() => {
+    if (!animate) {
+      setVisibleCount(fullText.length);
+      return;
+    }
     setVisibleCount(0);
     let i = 0;
     const timer = setInterval(() => {
       i += 1;
       setVisibleCount(i);
       if (i >= fullText.length) clearInterval(timer);
-    }, 90);
+    }, 80);
     return () => clearInterval(timer);
-  }, []);
+  }, [animate]);
+
+  const shown = fullText.slice(0, visibleCount);
+  const whvPart = shown.slice(0, 3);
+  const financePart = shown.slice(3);
 
   return (
-    <span className="inline-block text-xl font-bold leading-none tracking-tight text-white sm:text-2xl">
-      {fullText.slice(0, visibleCount)}
+    <span className="inline-flex items-baseline whitespace-nowrap text-[22px] leading-none tracking-[-0.02em] sm:text-[26px]">
+      <span className="bg-gradient-to-b from-zinc-50 via-zinc-300 to-zinc-500 bg-clip-text font-extrabold text-transparent">
+        {whvPart}
+      </span>
+      <span className="bg-gradient-to-b from-zinc-200 via-zinc-400 to-zinc-600 bg-clip-text font-light text-transparent">
+        {financePart}
+      </span>
       {visibleCount < fullText.length && (
-        <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-sky-400 align-middle" />
+        <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-zinc-300 align-middle" />
       )}
     </span>
   );
@@ -309,7 +322,6 @@ export default function BudgetDashboard({
     if (saved === "light" || saved === "dark") setTheme(saved);
   }, []);
 
-  // Carrega aplicações BR sempre que entra na Home
   useEffect(() => {
     if (view !== "home") return;
     try {
@@ -783,7 +795,6 @@ export default function BudgetDashboard({
   const monthSavings = selectedRow?.savings ?? 0;
   const monthWeeks = currentEntry.weeks ?? 0;
 
-  // Resumo Brasil na Home
   const brHomeSummary = useMemo(() => {
     const cdiPct = 13.65;
     const applied = brApps.reduce((s, a) => s + Number(a.amountBrl || 0), 0);
@@ -796,7 +807,6 @@ export default function BudgetDashboard({
     return { applied, current, yieldVal: Math.max(0, current - applied) };
   }, [brApps]);
 
-  // Resumo Amigos na Home
   const friendsHomeSummary = useMemo(() => {
     let iOwe = 0;
     let theyOwe = 0;
@@ -826,22 +836,34 @@ export default function BudgetDashboard({
   }, [quickExpenses, userId]);
 
   if (loading) {
-    return <p className="p-6 text-sm text-zinc-500">Carregando orçamento...</p>;
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-black">
+        <div className="flex flex-col items-center">
+          <div className="mb-4">
+            <NzFlagCircle className="h-16 w-16 shadow-lg" />
+          </div>
+          <SilverTitle animate={false} />
+          <p className="mt-1.5 text-[11px] font-medium tracking-[-0.01em] text-zinc-400">
+            New Zealand • 2027/2028
+          </p>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="relative space-y-5 pb-28">
+    <div className="relative space-y-5 pb-24">
       {/* HEADER */}
-      <header className="whv-header-enter relative z-[60] flex items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
+      <header className="whv-header-enter relative z-[60] flex items-center justify-between gap-3 border-b border-zinc-900 pb-4">
         <div className="flex items-center gap-3">
           <div className="whv-flag shrink-0">
             <NzFlagCircle className="h-10 w-10 shadow-md" />
           </div>
           <div className="flex flex-col justify-center">
-            <div className="min-h-[24px]">
-              <AnimatedTitle />
+            <div className="min-h-[22px] sm:min-h-[26px]">
+              <SilverTitle animate />
             </div>
-            <p className="mt-0.5 text-[11px] font-medium leading-none text-zinc-400">
+            <p className="mt-1 whitespace-nowrap text-[10px] font-medium leading-none tracking-[-0.01em] text-zinc-400 sm:text-[11px]">
               New Zealand • 2027/2028
             </p>
           </div>
@@ -1016,13 +1038,12 @@ export default function BudgetDashboard({
             </div>
           </section>
 
-          {/* NOVOS CARDS: BRASIL + AMIGOS */}
+          {/* CARDS BRASIL + AMIGOS */}
           <div
             className={`grid gap-3 ${
               friendsHomeSummary.count > 0 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"
             }`}
           >
-            {/* Card Brasil */}
             <button
               type="button"
               onClick={() => {
@@ -1063,7 +1084,6 @@ export default function BudgetDashboard({
               </div>
             </button>
 
-            {/* Card Amigos (apenas se houver pendência) */}
             {friendsHomeSummary.count > 0 && (
               <button
                 type="button"

@@ -34,7 +34,8 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: "#09090b",
+  themeColor: "#000000",
+  colorScheme: "dark",
 };
 
 const geistSans = Geist({
@@ -43,14 +44,21 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-export default function ProtectedLayout({
+export default function RootLayout({
   children,
-}: {
+}: Readonly<{
   children: React.ReactNode;
-}) {
+}>) {
   return (
-    <div className="min-h-dvh bg-zinc-950 text-zinc-100">
-      {children}
-    </div>
+    <html lang="pt-BR" className="dark bg-black" suppressHydrationWarning>
+      <body className={`${geistSans.className} bg-black antialiased`}>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("whv:theme");if(t==="light"){document.documentElement.classList.remove("dark");document.documentElement.classList.add("light");}else{document.documentElement.classList.add("dark");document.documentElement.classList.remove("light");}}catch(e){}})();`,
+          }}
+        />
+        {children}
+      </body>
+    </html>
   );
 }
