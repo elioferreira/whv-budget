@@ -3,35 +3,53 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Users,
-  TrendingUp,
-  Plus,
-  Trash2,
-  Landmark,
+  Wallet,
   Copy,
   Check,
-  RefreshCw,
-  Wallet,
+  Fuel,
+  ShoppingCart,
+  Tent,
+  Wifi,
+  Sparkles,
+  Package,
+  ExternalLink,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { GroupMember, QuickExpenseItem } from "@/types/budget";
+import type { GroupMember, QuickExpenseItem, QuickCategoryKey } from "@/types/budget";
 
-type CdbInvestment = {
+type BrApplication = {
   id: string;
+  date: string; // YYYY-MM-DD
   institution: string;
+  amountBrl: number;
   cdiPercent: number;
-  investedBrl: number;
-  startDate: string;
   createdAt: string;
 };
 
-const brlFmt = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const formatBrl = (v: number) => brlFmt.format(Number(v) || 0);
+const CAT_ICONS: Record<QuickCategoryKey, React.ComponentType<{ className?: string }>> = {
+  fuel: Fuel,
+  camping: Tent,
+  food: ShoppingCart,
+  internet: Wifi,
+  leisure: Sparkles,
+  contingencies: Package,
+};
+
+const CAT_LABELS: Record<QuickCategoryKey, string> = {
+  fuel: "Combustível",
+  camping: "Campings",
+  food: "Alimentação",
+  internet: "Internet",
+  leisure: "Lazer",
+  contingencies: "Imprevistos",
+};
+
 const numberBR = new Intl.NumberFormat("pt-BR", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-const formatNzd = (v: number) => `$${numberBR.format(Number(v) || 0)}`;
-const formatNzDollar = (v: number) => `NZ$ ${numberBR.format(Number(v) || 0)}`;
+const formatNzd = (v: number) => `NZ$ ${numberBR.format(Number(v) || 0)}`;
+const formatBrl = (v: number) => `R$ ${numberBR.format(Number(v) || 0)}`;
 
 function parseNumber(str: string): number {
   const cleaned = str.replace(",", ".").replace(/[^0-9.-]/g, "");
@@ -39,11 +57,40 @@ function parseNumber(str: string): number {
   return Number.isNaN(num) ? 0 : num;
 }
 
-function daysBetween(startDate: string): number {
-  const start = new Date(startDate + "T00:00:00");
+function daysSince(dateStr: string): number {
+  const d = new Date(dateStr + "T00:00:00");
+  if (Number.isNaN(d.getTime())) return 0;
   const now = new Date();
-  const diff = Math.floor((now.getTime() - start.getTime()) / 86400000);
-  return Math.max(0, diff);
+  return Math.max(0, Math.floor((now.getTime() - d.getTime()) / 86400000));
+}
+
+function formatShortDatePt(dateStr: string): string {
+  const d = new Date(dateStr + "T00:00:00");
+  if (Number.isNaN(d.getTime())) return "";
+  const weekday = d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
+  return `${weekday}, ${day} ${month}`;
+}
+
+function resolveName(m: GroupMember): string {
+  const e = (m.email || "").toLowerCase();
+  if (e.includes("elielton")) return "Elielton";
+  if (e.includes("kamille")) return "Kamille";
+  if (e.includes("ygor")) return "Ygor";
+  return m.name || "Amigo";
+}
+
+function resolveRevTag(m: GroupMember): string {
+  const e = (m.email || "").toLowerCase();
+  if (m.revtag && m.revtag.trim()) {
+    const t = m.revtag.trim();
+    return t.startsWith("@") ? t : `@${t}`;
+  }
+  if (e.includes("kamille")) return "@kamillebiz20";
+  if (e.includes("ygor")) return "@ygorlondero8";
+  if (e.includes("elielton")) return "@elieltonferreira";
+  return `@${(m.email || "amigo").split("@")[0]}`;
 }
 
 type Props = {
@@ -69,584 +116,666 @@ export default function WalletManager({
 }: Props) {
   const supabase = createClient();
 
-  const [revTags, setRevTags] = useState<Record<string, string>>({});
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<"brasil" | "amigos">("brasil");
 
-  const [investments, setInvestments] = useState<CdbInvestment[]>([]);
-  const [cdiAnnualText, setCdiAnnualText] = useState("13.65");
-  const [institution, setInstitution] = useState("");
-  const [cdiPercent, setCdiPercent] = useState("102");
-  const [investedText, setInvestedText] = useState("");
-  const [rateText, setRateText] = useState(() => String(exchangeRate || 3.9));
+  // Estado Brasil
+  const [applications, setApplications] = useState<BrApplication[]>([]);
+  const [simNzdText, setSimNzdText] = useState("");
+  const [simRateText, setSimRateText] = useState(() => String(exchangeRate || 3.03));
+  const [applyDate, setApplyDate] = useState("");
+  const [applyInstitution, setApplyInstitution] = useState("");
+  const [applyValueText, setApplyValueText] = useState("");
+  const [applyCdiPctText, setApplyCdiPctText] = useState("102");
 
-  const cdbStorageKey = `whv:cdb_investments:${userId}`;
-  const cdiStorageKey = "whv:cdi_annual";
-  const revTagsStorageKey = "whv:revtags";
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  useEffect(() => {
-    let savedTags: Record<string, string> = {};
-    try {
-      const raw = localStorage.getItem(revTagsStorageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object") savedTags = parsed;
-      }
-    } catch {}
-
-    setRevTags((prev) => {
-      const next: Record<string, string> = { ...savedTags, ...prev };
-      members.forEach((m) => {
-        if (m.revtag && !next[m.id]) next[m.id] = m.revtag;
-      });
-      return next;
-    });
-  }, [members]);
+  const storageKey = `whv:br_applications:${userId}`;
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(cdbStorageKey);
+      const raw = localStorage.getItem(storageKey);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setInvestments(parsed);
+        if (Array.isArray(parsed)) setApplications(parsed);
       }
-      const savedCdi = localStorage.getItem(cdiStorageKey);
-      if (savedCdi) setCdiAnnualText(savedCdi);
     } catch {}
-  }, [cdbStorageKey]);
+  }, [storageKey]);
 
   useEffect(() => {
-    setRateText(String(exchangeRate || 3.9));
+    setSimRateText(String(exchangeRate || 3.03));
   }, [exchangeRate]);
 
-  function saveInvestments(next: CdbInvestment[]) {
-    setInvestments(next);
-    try {
-      localStorage.setItem(cdbStorageKey, JSON.stringify(next));
-    } catch {}
-  }
+  const selicPct = 13.75;
+  const cdiPct = 13.65;
 
-  function handleCdiAnnualChange(val: string) {
-    const cleaned = val.replace(/[^0-9.,]/g, "");
-    setCdiAnnualText(cleaned);
-    try {
-      localStorage.setItem(cdiStorageKey, cleaned);
-    } catch {}
-  }
+  const appliedTotalBrl = useMemo(
+    () => applications.reduce((sum, a) => sum + Number(a.amountBrl || 0), 0),
+    [applications]
+  );
 
-  function handleRateChange(val: string) {
+  const currentBrlTotal = useMemo(() => {
+    return applications.reduce((sum, app) => {
+      const days = daysSince(app.date);
+      const annualRate = (cdiPct / 100) * (app.cdiPercent / 100);
+      const dailyRate = Math.pow(1 + annualRate, 1 / 365) - 1;
+      return sum + app.amountBrl * Math.pow(1 + dailyRate, days);
+    }, 0);
+  }, [applications]);
+
+  const yieldBrlTotal = Math.max(0, currentBrlTotal - appliedTotalBrl);
+
+  const rateSafe = exchangeRate > 0 ? exchangeRate : 3.03;
+  const appliedInNzd = appliedTotalBrl / rateSafe;
+  const availableNzd = Math.max(0, totalBudgetSavings - appliedInNzd);
+
+  const simNzd = parseNumber(simNzdText);
+  const simRate = parseNumber(simRateText) || rateSafe;
+  const simReceiveBrl = simNzd * simRate;
+
+  const effectiveCdiPct = useMemo(() => {
+    const pct = parseNumber(applyCdiPctText) || 102;
+    return (cdiPct * (pct / 100));
+  }, [applyCdiPctText]);
+
+  function handleSimRateChange(val: string) {
     const cleaned = val.replace(/[^0-9.,]/g, "");
-    setRateText(cleaned);
+    setSimRateText(cleaned);
     const num = parseNumber(cleaned);
     if (num > 0) onExchangeRateChange(num);
   }
 
-  function handleAddCdb() {
-    if (!institution.trim()) {
-      onToast("Informe o nome da instituição.", true);
-      return;
-    }
-    const invested = parseNumber(investedText);
-    const pct = Math.min(120, Math.max(100, parseNumber(cdiPercent)));
-    if (invested <= 0) {
-      onToast("Informe um valor investido maior que zero.", true);
+  function saveApplications(next: BrApplication[]) {
+    setApplications(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {}
+  }
+
+  function handleRegisterApplication() {
+    const val = parseNumber(applyValueText);
+    const pct = parseNumber(applyCdiPctText) || 102;
+    if (!applyInstitution.trim() || val <= 0) {
+      onToast("Preencha instituição e valor aplicado.", true);
       return;
     }
 
-    const today = new Date().toISOString().slice(0, 10);
-    const newItem: CdbInvestment = {
+    let isoDate = new Date().toISOString().slice(0, 10);
+    if (applyDate) {
+      const parts = applyDate.split("/");
+      if (parts.length === 3) {
+        const [dd, mm, yyyy] = parts;
+        if (dd && mm && yyyy) {
+          isoDate = `${yyyy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}`;
+        }
+      } else if (/^\d{4}-\d{2}-\d{2}$/.test(applyDate)) {
+        isoDate = applyDate;
+      }
+    }
+
+    const newApp: BrApplication = {
       id: crypto.randomUUID(),
-      institution: institution.trim(),
+      date: isoDate,
+      institution: applyInstitution.trim(),
+      amountBrl: val,
       cdiPercent: pct,
-      investedBrl: invested,
-      startDate: today,
       createdAt: new Date().toISOString(),
     };
 
-    saveInvestments([newItem, ...investments]);
-    setInstitution("");
-    setInvestedText("");
-    onToast("CDB adicionado!");
+    saveApplications([newApp, ...applications]);
+    setApplyDate("");
+    setApplyInstitution("");
+    setApplyValueText("");
+    onToast("Aplicação registrada!");
   }
 
-  function handleDeleteCdb(id: string) {
-    saveInvestments(investments.filter((it) => it.id !== id));
-  }
+  // Acertos Amigos
+  const memberMap = useMemo(() => {
+    const m: Record<string, GroupMember> = {};
+    members.forEach((x) => (m[x.id] = x));
+    return m;
+  }, [members]);
 
-  const cdiAnnual = parseNumber(cdiAnnualText) / 100;
+  const detailedDebts = useMemo(() => {
+    type DebtItem = {
+      expenseId: string;
+      description: string;
+      category: QuickCategoryKey;
+      amount: number;
+      date: string;
+    };
 
-  const cdbComputed = useMemo(() => {
-    let totalInvested = 0;
-    let totalCurrent = 0;
-
-    const rows = investments.map((inv) => {
-      const days = daysBetween(inv.startDate);
-      const annualRate = cdiAnnual * (inv.cdiPercent / 100);
-      const dailyRate = Math.pow(1 + annualRate, 1 / 365) - 1;
-      const currentBrl = inv.investedBrl * Math.pow(1 + dailyRate, days);
-      const yieldBrl = currentBrl - inv.investedBrl;
-
-      totalInvested += inv.investedBrl;
-      totalCurrent += currentBrl;
-
-      return { ...inv, days, currentBrl, yieldBrl };
-    });
-
-    const totalYield = totalCurrent - totalInvested;
-    return { rows, totalInvested, totalCurrent, totalYield };
-  }, [investments, cdiAnnual]);
-
-  const rateSafe = exchangeRate > 0 ? exchangeRate : 1;
-  const cdbInNzd = cdbComputed.totalCurrent / rateSafe;
-  const caixaNzd = totalBudgetSavings - cdbInNzd;
-  const caixaBrlEquiv = caixaNzd * rateSafe;
-
-  const groupBalances = useMemo(() => {
-    const bal: Record<string, number> = {};
-    members.forEach((m) => (bal[m.id] = 0));
+    // friendId -> { theyOweMe: number, iOweThem: number, items: Array<{ type: 'receive'|'pay', ... }> }
+    const map: Record<
+      string,
+      {
+        theyOweMe: number;
+        iOweThem: number;
+        items: Array<{
+          direction: "receive" | "pay";
+          expenseId: string;
+          description: string;
+          category: QuickCategoryKey;
+          amount: number;
+          date: string;
+        }>;
+      }
+    > = {};
 
     expenses.forEach((ex) => {
       if (ex.settled) return;
       if (!ex.split_with || ex.split_with.length === 0) return;
       const participants = Array.from(new Set([ex.paid_by, ...ex.split_with]));
       if (participants.length < 2) return;
+
       const share = Number(ex.amount) / participants.length;
 
-      participants.forEach((pid) => {
-        if (pid === ex.paid_by) {
-          bal[pid] = (bal[pid] ?? 0) + share * (participants.length - 1);
-        } else {
-          bal[pid] = (bal[pid] ?? 0) - share;
-        }
-      });
+      if (ex.paid_by === userId) {
+        // I paid, others owe me
+        participants.forEach((pid) => {
+          if (pid === userId) return;
+          if (!map[pid]) map[pid] = { theyOweMe: 0, iOweThem: 0, items: [] };
+          map[pid].theyOweMe += share;
+          map[pid].items.push({
+            direction: "receive",
+            expenseId: ex.id,
+            description: ex.description || CAT_LABELS[ex.category] || "Gasto",
+            category: ex.category,
+            amount: share,
+            date: ex.expense_date || ex.created_at?.slice(0, 10) || "",
+          });
+        });
+      } else if (participants.includes(userId)) {
+        // Someone else paid and I'm in split
+        const payer = ex.paid_by;
+        if (!map[payer]) map[payer] = { theyOweMe: 0, iOweThem: 0, items: [] };
+        map[payer].iOweThem += share;
+        map[payer].items.push({
+          direction: "pay",
+          expenseId: ex.id,
+          description: ex.description || CAT_LABELS[ex.category] || "Gasto",
+          category: ex.category,
+          amount: share,
+          date: ex.expense_date || ex.created_at?.slice(0, 10) || "",
+        });
+      }
     });
 
-    return bal;
-  }, [members, expenses]);
+    return map;
+  }, [expenses, userId]);
 
-  const myGroupBalance = groupBalances[userId] ?? 0;
+  const friendsList = useMemo(() => {
+    return Object.entries(detailedDebts)
+      .map(([friendId, data]) => {
+        const m = memberMap[friendId];
+        const name = m ? resolveName(m) : "Amigo";
+        const revtag = m ? resolveRevTag(m) : "@amigo";
+        const net = data.theyOweMe - data.iOweThem;
+        return {
+          friendId,
+          name,
+          revtag,
+          theyOweMe: data.theyOweMe,
+          iOweThem: data.iOweThem,
+          net,
+          items: data.items,
+        };
+      })
+      .filter((x) => Math.abs(x.net) > 0.01 || x.items.length > 0)
+      .sort((a, b) => b.net - a.net);
+  }, [detailedDebts, memberMap]);
 
-  function memberName(id: string) {
-    return members.find((m) => m.id === id)?.name ?? "Amigo";
-  }
+  const totalToPay = useMemo(
+    () => friendsList.reduce((sum, f) => sum + Math.max(0, f.iOweThem - f.theyOweMe), 0),
+    [friendsList]
+  );
+  const totalToReceive = useMemo(
+    () => friendsList.reduce((sum, f) => sum + Math.max(0, f.theyOweMe - f.iOweThem), 0),
+    [friendsList]
+  );
+  const peopleToPayCount = friendsList.filter((f) => f.iOweThem - f.theyOweMe > 0.01).length;
+  const peopleToReceiveCount = friendsList.filter((f) => f.theyOweMe - f.iOweThem > 0.01).length;
 
-  async function saveRevTag(memberId: string) {
-    const tag = (revTags[memberId] ?? "").trim();
-    const next = { ...revTags, [memberId]: tag };
-    setRevTags(next);
-    try {
-      localStorage.setItem(revTagsStorageKey, JSON.stringify(next));
-    } catch {}
-    try {
-      await supabase.from("profiles").update({ revtag: tag }).eq("id", memberId);
-    } catch {}
-    onToast("Revtag salvo!");
-  }
-
-  async function settleBetween(creditorId: string, debtorId: string, amount: number) {
-    try {
-      for (const ex of expenses) {
-        if (ex.settled || !ex.split_with?.length) continue;
-        if (ex.paid_by === creditorId && ex.split_with.includes(debtorId)) {
-          await supabase.from("quick_expenses").update({ settled: true }).eq("id", ex.id);
-        }
-        if (ex.paid_by === debtorId && ex.split_with.includes(creditorId)) {
-          await supabase.from("quick_expenses").update({ settled: true }).eq("id", ex.id);
-        }
-      }
-      await onRefreshExpenses();
-      onToast(`Acerto registrado: ${memberName(debtorId)} → ${memberName(creditorId)} (${formatNzd(amount)})`);
-    } catch {
-      onToast("Erro ao marcar como acertado.", true);
-    }
-  }
-
-  async function copyToClipboard(text: string, key: string) {
+  async function copyText(text: string, key: string) {
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedId(key);
-      setTimeout(() => setCopiedId(null), 2000);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1800);
     } catch {
       onToast("Não foi possível copiar.", true);
     }
   }
 
-  const settlements: Array<{ from: string; to: string; amount: number }> = [];
-  const positives = Object.entries(groupBalances).filter(([, v]) => v > 0.01);
-  const negatives = Object.entries(groupBalances).filter(([, v]) => v < -0.01);
-  negatives.forEach(([debtor, debtVal]) => {
-    let remaining = Math.abs(debtVal);
-    for (const [creditor, credVal] of positives) {
-      if (remaining <= 0.01) break;
-      const pay = Math.min(remaining, credVal);
-      if (pay > 0.01) {
-        settlements.push({ from: debtor, to: creditor, amount: pay });
-        remaining -= pay;
+  async function settleFriendExpenses(friendId: string) {
+    try {
+      for (const ex of expenses) {
+        if (ex.settled) continue;
+        if (!ex.split_with?.includes(friendId) && ex.paid_by !== friendId) continue;
+        if (ex.paid_by === userId && ex.split_with.includes(friendId)) {
+          await supabase.from("quick_expenses").update({ settled: true }).eq("id", ex.id);
+        } else if (ex.paid_by === friendId && ex.split_with.includes(userId)) {
+          await supabase.from("quick_expenses").update({ settled: true }).eq("id", ex.id);
+        }
       }
+      await onRefreshExpenses();
+      onToast("Acerto marcado como concluído!");
+    } catch {
+      onToast("Erro ao marcar como acertado.", true);
     }
-  });
+  }
 
   return (
-    <div className="space-y-6 pb-28">
-      {/* 1 · ACERTO DO GRUPO */}
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 shadow-sm">
-        <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-zinc-800 text-[10px] font-bold text-zinc-300">
-              1
-            </span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-300">
-              <Users className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-                Acerto do grupo
-              </h2>
-              <p className="text-[11px] text-zinc-500">
-                Saldo líquido entre os participantes
-              </p>
+    <div className="space-y-4 pb-28">
+      {/* ABAS BRASIL / AMIGOS */}
+      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-1">
+        <button
+          type="button"
+          onClick={() => setTab("brasil")}
+          className={`rounded-xl py-2.5 text-xs font-bold transition ${
+            tab === "brasil"
+              ? "bg-zinc-800 text-white shadow-sm"
+              : "text-zinc-400 hover:text-zinc-200"
+          }`}
+        >
+          Brasil
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("amigos")}
+          className={`rounded-xl py-2.5 text-xs font-bold transition ${
+            tab === "amigos"
+              ? "bg-zinc-800 text-white shadow-sm"
+              : "text-zinc-400 hover:text-zinc-200"
+          }`}
+        >
+          Amigos
+        </button>
+      </div>
+
+      {tab === "brasil" && (
+        <div className="space-y-4">
+          {/* CARD RESUMO RECEBIDO NZD -> APLICADO BRASIL */}
+          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
+            <div className="relative grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-sky-400">
+                  Recebido em NZD
+                </p>
+                <p className="mt-1.5 text-xl font-black tabular-nums text-white">
+                  {formatNzd(availableNzd)}
+                </p>
+                <p className="mt-1 text-[11px] leading-snug text-zinc-400">
+                  Sua economia do orçamento, ainda em dólar neozelandês
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-400">
+                  Aplicado no Brasil
+                </p>
+                <p className="mt-1.5 text-xl font-black tabular-nums text-white">
+                  {formatBrl(appliedTotalBrl)}
+                </p>
+                <p className="mt-1 text-[11px] leading-snug text-zinc-400">
+                  O que você enviou e está rendendo no banco
+                </p>
+              </div>
+
+              <div className="pointer-events-none absolute left-1/2 top-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-xs text-zinc-300">
+                →
+              </div>
             </div>
-          </div>
 
-          <span
-            className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-              Math.abs(myGroupBalance) < 0.01
-                ? "bg-emerald-500/15 text-emerald-300"
-                : myGroupBalance > 0
-                ? "bg-emerald-500/15 text-emerald-300"
-                : "bg-red-500/15 text-red-300"
-            }`}
-          >
-            {Math.abs(myGroupBalance) < 0.01
-              ? "Tudo em dia"
-              : myGroupBalance > 0
-              ? `+${formatNzd(myGroupBalance)} a receber`
-              : `-${formatNzd(Math.abs(myGroupBalance))} a pagar`}
-          </span>
-        </div>
+            <p className="mt-3 text-xs text-zinc-400">
+              Disponível para converter e aplicar:{" "}
+              <span className="font-bold text-sky-400">{formatNzd(availableNzd)}</span>
+            </p>
+          </section>
 
-        <div className="mt-4 space-y-2">
-          {members.map((m) => {
-            const bal = groupBalances[m.id] ?? 0;
-            return (
-              <div
-                key={m.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2.5"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-bold text-indigo-300">
-                    {m.name.charAt(0).toUpperCase()}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-zinc-100">
-                      {m.name} {m.id === userId ? "(Você)" : ""}
-                    </p>
-                    <p
-                      className={`text-[11px] font-semibold ${
-                        Math.abs(bal) < 0.01
-                          ? "text-zinc-500"
-                          : bal > 0
-                          ? "text-emerald-400"
-                          : "text-red-400"
-                      }`}
-                    >
-                      {Math.abs(bal) < 0.01
-                        ? "Zerado"
-                        : bal > 0
-                        ? `+${formatNzd(bal)} a receber`
-                        : `-${formatNzd(Math.abs(bal))} a pagar`}
-                    </p>
-                  </div>
-                </div>
+          {/* CONVERSÃO NZD -> BRL */}
+          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
+            <h2 className="text-sm font-bold text-white">Conversão NZD → BRL</h2>
+            <p className="text-[11px] text-zinc-400">
+              Simule quanto vira em reais antes de enviar
+            </p>
 
-                <div className="flex items-center gap-1.5">
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-400">Valor em NZ$</label>
+                <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5">
+                  <span className="text-xs font-semibold text-zinc-400">NZ$</span>
                   <input
                     type="text"
-                    placeholder="@revtag"
-                    value={revTags[m.id] ?? ""}
-                    onChange={(e) =>
-                      setRevTags((p) => ({ ...p, [m.id]: e.target.value }))
-                    }
-                    className="w-[115px] rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-xs text-zinc-100 placeholder:text-zinc-500"
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    value={simNzdText}
+                    onChange={(e) => setSimNzdText(e.target.value.replace(/[^0-9.,-]/g, ""))}
+                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white placeholder:text-zinc-600 focus:outline-none"
                   />
-                  <button
-                    type="button"
-                    onClick={() => saveRevTag(m.id)}
-                    className="rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-500"
-                  >
-                    Salvar
-                  </button>
                 </div>
               </div>
-            );
-          })}
-        </div>
 
-        <div className="mt-4">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-            Transferências sugeridas para zerar
-          </p>
-
-          {settlements.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-zinc-800 px-3 py-4 text-center text-xs text-zinc-500">
-              Nenhuma pendência no grupo.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {settlements.map((s, idx) => {
-                const tag = revTags[s.to] || "@revtag";
-                return (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2.5"
-                  >
-                    <div className="text-xs">
-                      <p className="font-semibold text-zinc-100">
-                        {memberName(s.from)} → {memberName(s.to)}
-                      </p>
-                      <p className="text-[11px] text-zinc-400">
-                        {formatNzd(s.amount)} · {tag}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => copyToClipboard(`${tag} ${s.amount.toFixed(2)}`, `${idx}-copy`)}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 text-[11px] font-semibold text-zinc-200 hover:bg-zinc-800"
-                      >
-                        {copiedId === `${idx}-copy` ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-400" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" />
-                        )}
-                        Copiar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => settleBetween(s.to, s.from, s.amount)}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-2.5 text-[11px] font-semibold text-white hover:bg-indigo-500"
-                      >
-                        Acertado
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-400">Cotação</label>
+                <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5">
+                  <span className="text-xs font-semibold text-zinc-400">R$</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={simRateText}
+                    onChange={(e) => handleSimRateChange(e.target.value)}
+                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none"
+                  />
+                </div>
+              </div>
             </div>
-          )}
-        </div>
-      </section>
 
-      {/* 2 · INVESTIMENTOS CDB */}
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
-        <div className="flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-zinc-800 text-[10px] font-bold text-zinc-300">
-              2
-            </span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-300">
-              <TrendingUp className="h-4 w-4" />
-            </span>
-            <div>
-              <h2 className="text-sm font-bold text-white">Investimentos CDB (R$)</h2>
-              <p className="text-[11px] text-zinc-500">
-                Rendimento calculado automaticamente todo dia
-              </p>
+            <div className="mt-3 flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-3">
+              <span className="text-xs text-zinc-400">Você recebe</span>
+              <span className="text-base font-black tabular-nums text-emerald-400">
+                {formatBrl(simReceiveBrl)}
+              </span>
             </div>
-          </div>
+          </section>
 
-          <div className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 text-[11px] text-zinc-300">
-            <RefreshCw className="h-3 w-3 text-emerald-400" />
-            Hoje
-          </div>
-        </div>
-
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2 text-xs">
-            <span className="text-zinc-400">Cotação NZD → BRL</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={rateText}
-              onChange={(e) => handleRateChange(e.target.value)}
-              className="w-20 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-right font-bold text-zinc-100 focus:border-sky-500 focus:outline-none"
-            />
-          </div>
-
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2 text-xs">
-            <span className="text-zinc-400">CDI anual (%)</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={cdiAnnualText}
-              onChange={(e) => handleCdiAnnualChange(e.target.value)}
-              className="w-20 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-right font-bold text-zinc-100 focus:border-emerald-500 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
-            <p className="text-[11px] text-zinc-500">Valor atual (R$)</p>
-            <p className="mt-1 text-lg font-bold tabular-nums text-emerald-400">
-              {formatBrl(cdbComputed.totalCurrent)}
+          {/* APLICAR NO BRASIL */}
+          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
+            <h2 className="text-sm font-bold text-white">Aplicar no Brasil</h2>
+            <p className="text-[11px] text-zinc-400">
+              Registre cada valor que você colocou para render
             </p>
-            <p className="text-[10px] text-zinc-500">
-              Investido: {formatBrl(cdbComputed.totalInvested)}
-            </p>
-          </div>
 
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
-            <p className="text-[11px] text-zinc-500">Rendimento acumulado</p>
-            <p className="mt-1 text-lg font-bold tabular-nums text-teal-300">
-              +{formatBrl(cdbComputed.totalYield)}
-            </p>
-            <p className="text-[10px] text-zinc-500">
-              ≈ {formatNzDollar(cdbInNzd)} NZD
-            </p>
-          </div>
-        </div>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-400">Data</label>
+                <input
+                  type="text"
+                  placeholder="dd/mm/aaaa"
+                  value={applyDate}
+                  onChange={(e) => setApplyDate(e.target.value)}
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-teal-500 focus:outline-none"
+                />
+              </div>
 
-        <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-            Adicionar CDB
-          </p>
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-400">Instituição</label>
+                <input
+                  type="text"
+                  placeholder="Ex.: Nubank"
+                  value={applyInstitution}
+                  onChange={(e) => setApplyInstitution(e.target.value)}
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-teal-500 focus:outline-none"
+                />
+              </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <input
-              type="text"
-              placeholder="Instituição (ex.: Nubank)"
-              value={institution}
-              onChange={(e) => setInstitution(e.target.value)}
-              className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
-            />
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-400">Valor aplicado</label>
+                <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5">
+                  <span className="text-xs font-semibold text-zinc-400">R$</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    value={applyValueText}
+                    onChange={(e) => setApplyValueText(e.target.value.replace(/[^0-9.,-]/g, ""))}
+                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white placeholder:text-zinc-600 focus:outline-none"
+                  />
+                </div>
+              </div>
 
-            <select
-              value={cdiPercent}
-              onChange={(e) => setCdiPercent(e.target.value)}
-              className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-400">% do CDI</label>
+                <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={applyCdiPctText}
+                    onChange={(e) => setApplyCdiPctText(e.target.value.replace(/[^0-9]/g, ""))}
+                    className="w-full bg-transparent text-sm font-bold text-white focus:outline-none"
+                  />
+                  <span className="text-xs font-semibold text-zinc-400">%</span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleRegisterApplication}
+              className="mt-3 w-full rounded-xl border border-teal-500/40 bg-teal-500/15 py-3 text-xs font-bold text-teal-200 transition hover:bg-teal-500/25"
             >
-              {Array.from({ length: 21 }, (_, i) => 100 + i).map((pct) => (
-                <option key={pct} value={String(pct)}>
-                  {pct}% do CDI
-                </option>
-              ))}
-            </select>
+              Registrar aplicação
+            </button>
+          </section>
 
-            <div className="flex gap-1.5">
-              <input
-                type="text"
-                inputMode="decimal"
-                placeholder="Valor (R$)"
-                value={investedText}
-                onChange={(e) => setInvestedText(e.target.value.replace(/[^0-9.,-]/g, ""))}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleAddCdb();
-                }}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-right text-xs font-bold tabular-nums text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={handleAddCdb}
-                className="flex shrink-0 items-center justify-center gap-1 rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-3 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
+          {/* RENDIMENTO NO BRASIL */}
+          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
+            <h2 className="text-sm font-bold text-white">Rendimento no Brasil</h2>
+            <p className="text-[11px] text-zinc-400">
+              Calculado com a Selic e o CDI de hoje
+            </p>
 
-        {cdbComputed.rows.length > 0 && (
-          <div className="mt-3 space-y-2">
-            {cdbComputed.rows.map((inv) => (
-              <div
-                key={inv.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2.5"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-emerald-300">
-                    <Landmark className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-zinc-100">
-                      {inv.institution}
-                    </p>
-                    <p className="text-[10px] text-zinc-500">
-                      {inv.cdiPercent}% CDI · {inv.days} {inv.days === 1 ? "dia" : "dias"} rendendo
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="text-right">
-                    <p className="text-xs font-bold tabular-nums text-emerald-400">
-                      {formatBrl(inv.currentBrl)}
-                    </p>
-                    <p className="text-[10px] text-teal-300">
-                      +{formatBrl(inv.yieldBrl)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteCdb(inv.id)}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-500 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-[11px] text-zinc-400">Valor atual</p>
+                <p className="mt-1 text-xl font-black tabular-nums text-white">
+                  {formatBrl(currentBrlTotal)}
+                </p>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+              <div>
+                <p className="text-[11px] text-zinc-400">Rendimento</p>
+                <p className="mt-1 text-xl font-black tabular-nums text-emerald-400">
+                  +{formatBrl(yieldBrlTotal)}
+                </p>
+              </div>
+            </div>
 
-      {/* 3 · CAIXA NA NOVA ZELÂNDIA */}
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
-        <div className="flex items-center gap-2.5 border-b border-zinc-800 pb-3">
-          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-zinc-800 text-[10px] font-bold text-zinc-300">
-            3
-          </span>
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-500/15 text-sky-300">
-            <Wallet className="h-4 w-4" />
-          </span>
-          <div>
-            <h2 className="text-sm font-bold text-white">Caixa na Nova Zelândia</h2>
-            <p className="text-[11px] text-zinc-500">
-              Economia do orçamento menos o que já está investido em CDB
+            <div className="my-4 border-t border-zinc-800" />
+
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <p className="text-[11px] text-zinc-400">Selic</p>
+                <p className="mt-0.5 font-bold text-white">13,75%</p>
+              </div>
+              <div>
+                <p className="text-[11px] text-zinc-400">CDI</p>
+                <p className="mt-0.5 font-bold text-white">13,65%</p>
+              </div>
+              <div>
+                <p className="text-[11px] text-zinc-400">
+                  Rende a {applyCdiPctText || 102}%
+                </p>
+                <p className="mt-0.5 font-bold text-teal-300">
+                  {effectiveCdiPct.toFixed(2).replace(".", ",")}% a.a.
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {tab === "amigos" && (
+        <div className="space-y-4">
+          {/* RESUMO A PAGAR / A RECEBER */}
+          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
+            <h2 className="text-sm font-bold text-white">Acerto com os amigos</h2>
+            <p className="text-[11px] text-zinc-400">
+              Os gastos divididos na aba Anotar entram aqui.
             </p>
+
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-red-400">
+                  A pagar
+                </p>
+                <p className="mt-1 text-lg font-black tabular-nums text-white">
+                  {formatNzd(totalToPay)}
+                </p>
+                <p className="text-[11px] text-zinc-400">
+                  Para {peopleToPayCount} {peopleToPayCount === 1 ? "pessoa" : "pessoas"}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-400">
+                  A receber
+                </p>
+                <p className="mt-1 text-lg font-black tabular-nums text-white">
+                  {formatNzd(totalToReceive)}
+                </p>
+                <p className="text-[11px] text-zinc-400">
+                  De {peopleToReceiveCount} {peopleToReceiveCount === 1 ? "pessoa" : "pessoas"}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {friendsList.length > 0 && (
+            <p className="px-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+              O QUE CADA UM DEVE
+            </p>
+          )}
+
+          <div className="space-y-4">
+            {friendsList.map((friend) => {
+              const iOwe = friend.iOweThem - friend.theyOweMe > 0.01;
+              const theyOwe = friend.theyOweMe - friend.iOweThem > 0.01;
+              const netAmount = Math.abs(friend.theyOweMe - friend.iOweThem);
+              if (!iOwe && !theyOwe) return null;
+
+              return (
+                <div
+                  key={friend.friendId}
+                  className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70 shadow-sm"
+                >
+                  {/* CABEÇALHO DO AMIGO */}
+                  <div className="flex items-center justify-between border-b border-zinc-800 p-4">
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold ${
+                          iOwe
+                            ? "bg-indigo-500/20 text-indigo-300"
+                            : "bg-emerald-500/20 text-emerald-300"
+                        }`}
+                      >
+                        {friend.name.charAt(0).toUpperCase()}
+                      </span>
+                      <div>
+                        <p className="text-sm font-bold text-white">{friend.name}</p>
+                        <p
+                          className={`text-xs font-medium ${
+                            iOwe ? "text-red-400" : "text-emerald-400"
+                          }`}
+                        >
+                          {iOwe ? "Você deve" : "Te deve"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p
+                      className={`text-lg font-black tabular-nums ${
+                        iOwe ? "text-red-400" : "text-emerald-400"
+                      }`}
+                    >
+                      {formatNzd(netAmount)}
+                    </p>
+                  </div>
+
+                  {/* ITENS */}
+                  <div className="divide-y divide-zinc-800/70 px-4">
+                    {friend.items.map((it, idx) => {
+                      const Icon = CAT_ICONS[it.category] ?? ShoppingCart;
+                      return (
+                        <div
+                          key={`${it.expenseId}-${idx}`}
+                          className="flex items-center justify-between py-3"
+                        >
+                          <div className="flex items-center gap-3">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-300">
+                              <Icon className="h-4 w-4" />
+                            </span>
+                            <div>
+                              <p className="text-xs font-bold text-white">
+                                {it.description}
+                              </p>
+                              <p className="text-[11px] text-zinc-400">
+                                {CAT_LABELS[it.category] ?? "Gasto"} ·{" "}
+                                {it.direction === "pay" ? "sua parte" : `parte do ${friend.name}`}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="text-right">
+                            <p className="text-xs font-bold tabular-nums text-white">
+                              {formatNzd(it.amount)}
+                            </p>
+                            <p className="text-[10px] text-zinc-500">
+                              {formatShortDatePt(it.date)}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* AÇÕES */}
+                  <div className="space-y-2.5 border-t border-zinc-800 p-4">
+                    {iOwe && (
+                      <>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => copyText(friend.revtag, `${friend.friendId}-tag`)}
+                            className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs font-semibold text-zinc-200"
+                          >
+                            <span className="truncate">{friend.revtag}</span>
+                            <span className="text-[11px] text-teal-400">
+                              {copiedKey === `${friend.friendId}-tag` ? "Copiado" : "Copiar"}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => copyText(netAmount.toFixed(2), `${friend.friendId}-val`)}
+                            className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs font-semibold text-zinc-200"
+                          >
+                            <span>{formatNzd(netAmount)}</span>
+                            <span className="text-[11px] text-teal-400">
+                              {copiedKey === `${friend.friendId}-val` ? "Copiado" : "Copiar"}
+                            </span>
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => settleFriendExpenses(friend.friendId)}
+                          className="flex w-full items-center justify-center gap-2 rounded-xl border border-teal-500/40 bg-teal-500/15 py-2.5 text-xs font-bold text-teal-200 transition hover:bg-teal-500/25"
+                        >
+                          Abrir Revolut e pagar
+                        </button>
+                      </>
+                    )}
+
+                    {theyOwe && (
+                      <button
+                        type="button"
+                        onClick={() => settleFriendExpenses(friend.friendId)}
+                        className="w-full rounded-xl border border-zinc-700 bg-zinc-950 py-2.5 text-xs font-bold text-zinc-200 transition hover:bg-zinc-900"
+                      >
+                        Marcar como recebido
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            {friendsList.length === 0 && (
+              <p className="rounded-2xl border border-dashed border-zinc-800 px-4 py-8 text-center text-xs text-zinc-500">
+                Nenhum gasto dividido pendente.
+              </p>
+            )}
           </div>
         </div>
-
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
-            <p className="text-[11px] text-zinc-500">Ainda em caixa (NZD)</p>
-            <p className="mt-1 text-xl font-bold tabular-nums text-sky-300">
-              {formatNzDollar(caixaNzd)}
-            </p>
-            <p className="text-[11px] text-zinc-500">
-              ≈ {formatBrl(caixaBrlEquiv)}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 text-xs">
-            <div className="flex justify-between">
-              <span className="text-zinc-400">Economia no orçamento</span>
-              <span className="font-semibold text-zinc-200">
-                {formatNzDollar(totalBudgetSavings)}
-              </span>
-            </div>
-            <div className="mt-1.5 flex justify-between">
-              <span className="text-zinc-400">Já em CDB (convertido)</span>
-              <span className="font-semibold text-emerald-300">
-                −{formatNzDollar(cdbInNzd)}
-              </span>
-            </div>
-            <div className="mt-2 flex justify-between border-t border-zinc-800 pt-1.5 font-bold">
-              <span className="text-zinc-300">Caixa NZD</span>
-              <span className="text-sky-300">{formatNzDollar(caixaNzd)}</span>
-            </div>
-          </div>
-        </div>
-      </section>
+      )}
     </div>
   );
 }

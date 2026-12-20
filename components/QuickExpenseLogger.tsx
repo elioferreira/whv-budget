@@ -93,6 +93,14 @@ function parseNumber(str: string): number {
   return Number.isNaN(num) ? 0 : num;
 }
 
+function resolveMemberName(m: GroupMember): string {
+  const e = (m.email || "").toLowerCase();
+  if (e.includes("elielton")) return "Elielton";
+  if (e.includes("kamille")) return "Kamille";
+  if (e.includes("ygor")) return "Ygor";
+  return m.name || "Amigo";
+}
+
 type Props = {
   userId: string;
   members: GroupMember[];
@@ -372,20 +380,20 @@ export default function QuickExpenseLogger({
   if (loading) return <p className="p-6 text-sm text-zinc-500">Carregando anotações...</p>;
 
   return (
-    <div className="space-y-4 pb-4">
-      {/* TOPO ANOTAR */}
-      <section className="rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/60 to-zinc-900/90 p-4 shadow-sm">
+    <div className="space-y-4 pb-28">
+      {/* CARD ÚNICO TEAL ANOTAR */}
+      <section className="rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/40 to-zinc-900/90 p-4 shadow-sm">
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-teal-400">
               Anotar Gastos
             </p>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-zinc-300">
               {monthLabel}:{" "}
-              <span className="font-bold text-zinc-100">{formatNzd(myRealTotal)}</span>
+              <span className="font-bold text-white">{formatNzd(myRealTotal)}</span>
             </p>
           </div>
-          <div className="rounded-lg border border-zinc-800 bg-zinc-900/70 px-2.5 py-1 text-xs font-semibold text-zinc-300">
+          <div className="rounded-full border border-zinc-800 bg-zinc-950/80 px-3 py-1 text-[11px] font-semibold text-zinc-300">
             {items.length} itens
           </div>
         </div>
@@ -402,10 +410,10 @@ export default function QuickExpenseLogger({
                 key={cat.key}
                 type="button"
                 onClick={() => setSelectedCategory(cat.key)}
-                className={`flex min-h-[82px] flex-col items-start justify-between gap-2 rounded-xl border p-3 text-left transition ${
+                className={`flex min-h-[84px] flex-col items-start justify-between gap-2 rounded-xl border p-3 text-left transition ${
                   isSelected
-                    ? `${cat.activeBorder} ${cat.activeBg} text-zinc-50`
-                    : "border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:bg-zinc-800/70"
+                    ? `${cat.activeBorder} ${cat.activeBg} text-white`
+                    : "border-zinc-800 bg-zinc-950/60 text-zinc-300 hover:bg-zinc-900"
                 }`}
               >
                 <cat.Icon
@@ -426,153 +434,153 @@ export default function QuickExpenseLogger({
             );
           })}
         </div>
-      </section>
 
-      {/* NOVO GASTO */}
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 shadow-sm">
-        <p className="text-xs text-zinc-400">
-          Novo gasto ·{" "}
-          <span className={`font-semibold ${CAT_MAP[selectedCategory].color}`}>
-            {CAT_MAP[selectedCategory].label}
-          </span>
-        </p>
+        {/* NOVO GASTO */}
+        <div className="mt-4">
+          <p className="text-xs text-zinc-300">
+            Novo gasto ·{" "}
+            <span className={`font-semibold ${CAT_MAP[selectedCategory].color}`}>
+              {CAT_MAP[selectedCategory].label}
+            </span>
+          </p>
 
-        <div className="mt-3 flex items-center justify-between rounded-xl border border-teal-500/40 bg-zinc-950 px-4 py-3">
-          <span className="text-base font-semibold text-zinc-300">NZ$</span>
+          <div className="mt-2 flex items-center justify-between rounded-xl border border-teal-500/40 bg-zinc-950 px-4 py-3">
+            <span className="text-sm font-bold text-white">NZ$</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="0,00"
+              value={amountText}
+              onChange={(e) => setAmountText(e.target.value.replace(/[^0-9.,-]/g, ""))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleAdd();
+              }}
+              className="w-full bg-transparent text-right text-xl font-bold tabular-nums text-zinc-300 placeholder:text-zinc-600 focus:text-white focus:outline-none"
+            />
+          </div>
+
           <input
             type="text"
-            inputMode="decimal"
-            placeholder="0,00"
-            value={amountText}
-            onChange={(e) => setAmountText(e.target.value.replace(/[^0-9.,-]/g, ""))}
+            placeholder="Descrição: (opcional)"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") handleAdd();
             }}
-            className="w-full bg-transparent text-right text-xl font-bold tabular-nums text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
+            className="mt-2.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-teal-500 focus:outline-none"
           />
-        </div>
 
-        <input
-          type="text"
-          placeholder="Descrição: (opcional)"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") handleAdd();
-          }}
-          className="mt-3 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-teal-500 focus:outline-none"
-        />
-
-        {/* DIVIDIR COM AMIGOS — MESMAS CORES DO ANOTAR */}
-        <div className="mt-3 rounded-xl border border-teal-500/30 bg-gradient-to-b from-teal-950/40 to-zinc-900/70 px-4 py-3">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-2 text-xs font-semibold text-zinc-100">
-              <Users className="h-4 w-4 text-teal-400" />
-              Dividir com amigos
-            </span>
-            <button
-              type="button"
-              onClick={() => setSplitGroup((p) => !p)}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                splitGroup ? "bg-teal-500" : "bg-zinc-700"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                  splitGroup ? "left-[22px]" : "left-0.5"
+          {/* DIVIDIR COM AMIGOS */}
+          <div className="mt-2.5 rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 py-3">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2 text-xs font-semibold text-zinc-100">
+                <Users className="h-4 w-4 text-teal-400" />
+                Dividir com amigos
+              </span>
+              <button
+                type="button"
+                onClick={() => setSplitGroup((p) => !p)}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+                  splitGroup ? "bg-teal-500" : "bg-zinc-700"
                 }`}
-              />
-            </button>
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                    splitGroup ? "left-[22px]" : "left-0.5"
+                  }`}
+                />
+              </button>
+            </div>
+
+            {splitGroup && (
+              <div className="mt-4 space-y-4 border-t border-zinc-800 pt-4">
+                {members.length < 2 && (
+                  <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-300">
+                    Perfis do grupo não carregados. Verifique o RLS de <code>profiles</code>.
+                  </p>
+                )}
+
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+                    Quem pagou?
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {members.map((m) => {
+                      const active = paidBy === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setPaidBy(m.id)}
+                          className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                            active
+                              ? "border-teal-400/60 bg-teal-500/20 text-teal-200"
+                              : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          {resolveMemberName(m)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+                    Quem participou? ({participants.length}x)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {members.map((m) => {
+                      const isPayer = m.id === paidBy;
+                      const included = !excludedIds.includes(m.id) || isPayer;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          disabled={isPayer}
+                          onClick={() => toggleExcluded(m.id)}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                            included
+                              ? "border-teal-400/50 bg-teal-500/15 text-teal-200"
+                              : "border-zinc-700 bg-zinc-950 text-zinc-500 line-through"
+                          } ${isPayer ? "cursor-default opacity-90" : ""}`}
+                        >
+                          {included && <Check className="h-3 w-3" />}
+                          {resolveMemberName(m)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {parsedAmount > 0 && (
+                  <div className="flex items-center justify-between rounded-xl border border-teal-500/30 bg-zinc-950/70 px-3.5 py-2.5 text-xs">
+                    <span className="flex items-center gap-1.5 text-zinc-400">
+                      <Wallet className="h-3.5 w-3.5 text-teal-400" />
+                      {formatNzd(parsedAmount)} ÷ {participants.length}
+                    </span>
+                    <span className="font-bold text-teal-200">
+                      {formatNzd(perPersonPreview)} cada
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {splitGroup && (
-            <div className="mt-4 space-y-4 border-t border-teal-500/20 pt-4">
-              {members.length < 2 && (
-                <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-300">
-                  Perfis do grupo não carregados. Verifique o RLS de <code>profiles</code>.
-                </p>
-              )}
-
-              <div>
-                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
-                  Quem pagou?
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {members.map((m) => {
-                    const active = paidBy === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setPaidBy(m.id)}
-                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                          active
-                            ? "border-teal-400/60 bg-teal-500/20 text-teal-200"
-                            : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
-                        }`}
-                      >
-                        {m.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
-                  Quem participou? ({participants.length}x)
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {members.map((m) => {
-                    const isPayer = m.id === paidBy;
-                    const included = !excludedIds.includes(m.id) || isPayer;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        disabled={isPayer}
-                        onClick={() => toggleExcluded(m.id)}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                          included
-                            ? "border-teal-400/50 bg-teal-500/15 text-teal-200"
-                            : "border-zinc-700 bg-zinc-950 text-zinc-500 line-through"
-                        } ${isPayer ? "cursor-default opacity-90" : ""}`}
-                      >
-                        {included && <Check className="h-3 w-3" />}
-                        {m.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {parsedAmount > 0 && (
-                <div className="flex items-center justify-between rounded-xl border border-teal-500/30 bg-zinc-950/70 px-3.5 py-2.5 text-xs">
-                  <span className="flex items-center gap-1.5 text-zinc-400">
-                    <Wallet className="h-3.5 w-3.5 text-teal-400" />
-                    {formatNzd(parsedAmount)} ÷ {participants.length}
-                  </span>
-                  <span className="font-bold text-teal-200">
-                    {formatNzd(perPersonPreview)} cada
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={handleAdd}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-teal-400/40 bg-teal-500/15 py-3 text-xs font-bold text-teal-300 transition hover:bg-teal-500/25"
+          >
+            <Plus className="h-4 w-4" />
+            Adicionar gasto
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={handleAdd}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-teal-400/50 bg-teal-500/15 py-3 text-sm font-semibold text-teal-200 transition hover:bg-teal-500/25"
-        >
-          <Plus className="h-4 w-4" />
-          Adicionar gasto
-        </button>
       </section>
 
       {/* LISTA */}
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
+      <section className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 p-4 shadow-sm">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
             Anotados nesta semana ({items.length})
@@ -589,7 +597,7 @@ export default function QuickExpenseLogger({
         </div>
 
         {items.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-zinc-800 px-4 py-6 text-center text-xs text-zinc-500">
+          <p className="px-2 py-5 text-center text-xs text-zinc-500">
             Nenhum gasto anotado nesta semana.
           </p>
         ) : (
@@ -601,7 +609,9 @@ export default function QuickExpenseLogger({
                 : [it.paid_by];
               const myPart = parts.includes(userId) ? Number(it.amount) / parts.length : 0;
               const paidByName =
-                members.find((m) => m.id === it.paid_by)?.name ?? "Alguém";
+                members.find((m) => m.id === it.paid_by)
+                  ? resolveMemberName(members.find((m) => m.id === it.paid_by)!)
+                  : "Alguém";
 
               return (
                 <div
