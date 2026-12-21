@@ -15,10 +15,18 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
-  computeWeeklyBase, formatMonthLabel, MONTHS, paydaysInMonth,
+  computeWeeklyBase,
+  formatMonthLabel,
+  MONTHS,
+  paydaysInMonth,
 } from "@/lib/calc";
 import type {
-  FixedData, GroupMember, MonthEntry, MonthRow, QuickCategoryKey, QuickExpenseItem,
+  FixedData,
+  GroupMember,
+  MonthEntry,
+  MonthRow,
+  QuickCategoryKey,
+  QuickExpenseItem,
 } from "@/types/budget";
 import BottomToolbar, { type AppView } from "@/components/BottomToolbar";
 import QuickExpenseLogger from "@/components/QuickExpenseLogger";
@@ -249,12 +257,14 @@ function BrandLogo({
       </div>
 
       <div
-        className={`flex w-full items-center justify-between bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text font-medium leading-none text-transparent ${
-          large ? "mt-1.5 text-xs sm:text-sm" : "mt-0.5 text-[9.5px] sm:text-[10.5px]"
+        className={`relative mt-0.5 flex w-full items-center justify-between bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text font-medium leading-none tracking-[0.04em] text-transparent ${
+          large ? "text-xs sm:text-sm" : "text-[9.5px] sm:text-[10.5px]"
         }`}
       >
         <span>New Zealand</span>
-        <span>•</span>
+        <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 opacity-70">
+          •
+        </span>
         <span>2027/2028</span>
       </div>
     </div>
@@ -923,7 +933,7 @@ export default function BudgetDashboard({
       {savingMsg !== null && (
         <div
           role="status"
-          className={`whv-toast fixed bottom-[calc(env(safe-area-inset-bottom,0px)+96px)] left-1/2 z-[110] w-auto max-w-[85vw] rounded-2xl border px-4 py-2.5 text-center text-xs font-semibold shadow-[0_12px_32px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-xl ${
+          className={`whv-toast fixed bottom-[calc(env(safe-area-inset-bottom,0px)+96px)] left-1/2 z-[110] w-auto max-w-[85vw] -translate-x-1/2 rounded-2xl border px-4 py-2.5 text-center text-xs font-semibold shadow-[0_12px_32px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-xl ${
             savingMsg.isError
               ? "border-red-400/40 bg-zinc-900/90 text-red-200"
               : "border-zinc-300/30 bg-zinc-900/90"
@@ -942,24 +952,23 @@ export default function BudgetDashboard({
       {/* TELA INÍCIO */}
       {view === "home" && (
         <div className="space-y-4">
-          {/* CARD ECONOMIA ACUMULADA — MAIS ALTO */}
-                    {/* CARD ECONOMIA ACUMULADA */}
-          <section className="whv-luxury-card flex min-h-[235px] flex-col justify-between rounded-3xl border border-zinc-700/50 p-6 shadow-2xl sm:min-h-[260px] sm:p-7">
+          {/* CARD ECONOMIA ACUMULADA — MAIOR */}
+          <section className="whv-luxury-card flex min-h-[280px] flex-col justify-between rounded-3xl border border-zinc-700/50 p-6 shadow-2xl sm:min-h-[320px] sm:p-8">
             <div className="relative z-10 flex flex-1 flex-col items-center justify-center text-center">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-300">
                 Economia acumulada · NZD
               </p>
 
-              <p className="mt-3 whitespace-nowrap text-[32px] font-black leading-none tracking-tight text-white sm:text-5xl">
+              <p className="mt-4 whitespace-nowrap text-[36px] font-black leading-none tracking-tight text-white sm:text-6xl">
                 {formatNzDollar(totalAccumulated)}
               </p>
 
-              <p className="mt-2 text-xs font-medium text-zinc-300">
+              <p className="mt-2.5 text-xs font-medium text-zinc-300">
                 ≈ {brl.format(totalBrlAccumulated)} · NZD/BRL
               </p>
             </div>
 
-            <div className="relative z-10 mt-6 border-t border-white/10 pt-4">
+            <div className="relative z-10 mt-7 border-t border-white/10 pt-4">
               <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800/80">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-zinc-400 via-zinc-100 to-zinc-400 transition-all"
@@ -1020,8 +1029,12 @@ export default function BudgetDashboard({
             </button>
           </div>
 
-          {/* RESUMO DO MÊS */}
-          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
+          {/* RESUMO DO MÊS — CLICÁVEL */}
+          <button
+            type="button"
+            onClick={() => changeView("weeks")}
+            className="block w-full rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left shadow-sm transition hover:bg-zinc-900"
+          >
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-white">Resumo do mês</h2>
               <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[10px] font-semibold text-zinc-300">
@@ -1030,34 +1043,34 @@ export default function BudgetDashboard({
             </div>
 
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
                 <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
                   Líquido
                 </p>
-                <p className="mt-1 text-sm font-bold tabular-nums text-sky-400">
+                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-sky-400 sm:text-sm">
                   {formatNzDollar(monthNet)}
                 </p>
               </div>
-              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
                 <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
                   Gastos
                 </p>
-                <p className="mt-1 text-sm font-bold tabular-nums text-red-400">
+                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-red-400 sm:text-sm">
                   {formatNzDollar(monthExpenses)}
                 </p>
               </div>
-              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
                 <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
                   Economia
                 </p>
-                <p className="mt-1 text-sm font-bold tabular-nums text-emerald-400">
+                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-emerald-400 sm:text-sm">
                   {formatNzDollar(monthSavings)}
                 </p>
               </div>
             </div>
-          </section>
+          </button>
 
-          {/* ACERTOS AMIGOS — SEMPRE VISÍVEL */}
+          {/* ACERTOS AMIGOS */}
           <button
             type="button"
             onClick={() => {
@@ -1066,14 +1079,21 @@ export default function BudgetDashboard({
             }}
             className="block w-full rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left shadow-sm transition hover:bg-zinc-900"
           >
-            <div>
-              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
-                Acertos Amigos
-              </h2>
-              <p className="mt-0.5 text-[11px] text-zinc-500">
-                Grupo de {Math.max(members.length, 3)} pessoas ·{" "}
-                {friendsHomeSummary.count > 0 ? "Pendências ativas" : "Tudo em dia"}
-              </p>
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                  Acertos Amigos
+                </h2>
+                <p className="mt-0.5 text-[11px] text-zinc-500">
+                  Grupo de {Math.max(members.length, 3)} pessoas ·{" "}
+                  {friendsHomeSummary.count > 0 ? "Pendências ativas" : "Tudo em dia"}
+                </p>
+              </div>
+              {friendsHomeSummary.count === 0 && (
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                  Tudo em dia
+                </span>
+              )}
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-2">
@@ -1081,10 +1101,10 @@ export default function BudgetDashboard({
                 <p className="text-[9px] font-bold uppercase tracking-wider text-red-400">
                   A pagar
                 </p>
-                <p className="mt-1 text-sm font-black tabular-nums text-white">
+                <p className="mt-1 whitespace-nowrap text-sm font-black tabular-nums text-white">
                   {formatNzDollar(friendsHomeSummary.totalToPay)}
                 </p>
-                <p className="text-[10px] text-zinc-500">
+                <p className="truncate text-[10px] text-zinc-500">
                   {friendsHomeSummary.topPayName
                     ? `Para ${friendsHomeSummary.topPayName}`
                     : "Ninguém"}
@@ -1095,10 +1115,10 @@ export default function BudgetDashboard({
                 <p className="text-[9px] font-bold uppercase tracking-wider text-emerald-400">
                   A receber
                 </p>
-                <p className="mt-1 text-sm font-black tabular-nums text-white">
+                <p className="mt-1 whitespace-nowrap text-sm font-black tabular-nums text-white">
                   {formatNzDollar(friendsHomeSummary.totalToReceive)}
                 </p>
-                <p className="text-[10px] text-zinc-500">
+                <p className="truncate text-[10px] text-zinc-500">
                   {friendsHomeSummary.topReceiveName
                     ? `De ${friendsHomeSummary.topReceiveName}`
                     : "Ninguém"}
@@ -1174,7 +1194,7 @@ export default function BudgetDashboard({
                 </div>
                 <div className="grid grid-cols-[1fr_105px] items-center gap-3 border-t border-blue-500/20 pt-2.5">
                   <span className="font-bold text-white">Salário bruto</span>
-                  <span className="text-right font-bold tabular-nums text-white">
+                  <span className="whitespace-nowrap text-right font-bold tabular-nums text-white">
                     {formatNzd(weeklyBase.gross)}
                   </span>
                 </div>
@@ -1210,7 +1230,7 @@ export default function BudgetDashboard({
                 <span className="text-xs font-bold uppercase tracking-wide text-blue-300">
                   Salário líquido
                 </span>
-                <span className="text-sm font-black tabular-nums text-blue-200">
+                <span className="whitespace-nowrap text-sm font-black tabular-nums text-blue-200">
                   {formatNzd(weeklyBase.net)}
                 </span>
               </div>
@@ -1238,7 +1258,7 @@ export default function BudgetDashboard({
                 <span className="text-xs font-bold uppercase tracking-wide text-red-300">
                   Gastos semanais totais
                 </span>
-                <span className="text-sm font-black tabular-nums text-red-200">
+                <span className="whitespace-nowrap text-sm font-black tabular-nums text-red-200">
                   {formatNzd(weeklyExpenseSum)}
                 </span>
               </div>
@@ -1267,19 +1287,19 @@ export default function BudgetDashboard({
               <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-zinc-800/80 bg-zinc-900/70 px-2 py-2 text-center text-[11px]">
                 <div>
                   <p className="text-zinc-500">Líquido</p>
-                  <p className="mt-0.5 font-bold tabular-nums text-sky-400">
+                  <p className="mt-0.5 whitespace-nowrap font-bold tabular-nums text-sky-400">
                     {formatNzd(monthNet)}
                   </p>
                 </div>
                 <div>
                   <p className="text-zinc-500">Gastos</p>
-                  <p className="mt-0.5 font-bold tabular-nums text-red-400">
+                  <p className="mt-0.5 whitespace-nowrap font-bold tabular-nums text-red-400">
                     {formatNzd(monthExpenses)}
                   </p>
                 </div>
                 <div>
                   <p className="text-zinc-500">Economia</p>
-                  <p className="mt-0.5 font-bold tabular-nums text-emerald-400">
+                  <p className="mt-0.5 whitespace-nowrap font-bold tabular-nums text-emerald-400">
                     {formatNzd(monthSavings)}
                   </p>
                 </div>
