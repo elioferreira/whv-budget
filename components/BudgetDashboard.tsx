@@ -943,13 +943,14 @@ export default function BudgetDashboard({
       {view === "home" && (
         <div className="space-y-4">
           {/* CARD ECONOMIA ACUMULADA — MAIS ALTO */}
+                    {/* CARD ECONOMIA ACUMULADA */}
           <section className="whv-luxury-card flex min-h-[235px] flex-col justify-between rounded-3xl border border-zinc-700/50 p-6 shadow-2xl sm:min-h-[260px] sm:p-7">
             <div className="relative z-10 flex flex-1 flex-col items-center justify-center text-center">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-300">
                 Economia acumulada · NZD
               </p>
 
-              <p className="mt-3 text-5xl font-black tracking-tight text-white sm:text-6xl">
+              <p className="mt-3 whitespace-nowrap text-[32px] font-black leading-none tracking-tight text-white sm:text-5xl">
                 {formatNzDollar(totalAccumulated)}
               </p>
 
