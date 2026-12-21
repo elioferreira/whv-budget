@@ -7,12 +7,11 @@ import {
   LogOut,
   Sun,
   Moon,
-  Plus,
   Users,
-  Wallet,
   CalendarDays,
   Check,
-  TrendingUp,
+  CreditCard,
+  FilePlus2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -68,15 +67,6 @@ type Snapshot = {
   acc_net: number;
 };
 
-type BrApp = {
-  id: string;
-  date: string;
-  institution: string;
-  amountBrl: number;
-  cdiPercent: number;
-  createdAt: string;
-};
-
 const numberBR = new Intl.NumberFormat("pt-BR", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -106,12 +96,6 @@ function parseNumber(str: string): number {
 
 function formatDisplay(num: number): string {
   return String(num).replace(".", ",");
-}
-
-function daysBetweenDate(dateStr: string): number {
-  const d = new Date(dateStr + "T00:00:00");
-  if (Number.isNaN(d.getTime())) return 0;
-  return Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000));
 }
 
 function NumberInput({
@@ -247,7 +231,7 @@ function BrandLogo({
   const financePart = shown.slice(3);
 
   return (
-    <div className="inline-flex flex-col items-stretch select-none">
+    <div className="inline-flex select-none flex-col items-stretch">
       <div
         className={`flex items-baseline whitespace-nowrap leading-none tracking-[-0.02em] ${
           large ? "text-4xl sm:text-5xl" : "text-[22px] sm:text-[26px]"
@@ -266,7 +250,7 @@ function BrandLogo({
 
       <div
         className={`flex w-full items-center justify-between bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text font-medium leading-none text-transparent ${
-          large ? "mt-1.5 text-xs sm:text-sm" : "mt-[2px] text-[9.5px] sm:text-[10.5px]"
+          large ? "mt-1.5 text-xs sm:text-sm" : "mt-0.5 text-[9.5px] sm:text-[10.5px]"
         }`}
       >
         <span>New Zealand</span>
@@ -298,7 +282,7 @@ export default function BudgetDashboard({
   const [lastWeekTotals, setLastWeekTotals] = useState<Record<QuickCategoryKey, number>>({
     fuel: 0, camping: 0, food: 0, internet: 0, leisure: 0, contingencies: 0,
   });
-  const [brApps, setBrApps] = useState<BrApp[]>([]);
+  const [goalBrlText, setGoalBrlText] = useState("100000");
 
   const [fixed, setFixed] = useState<FixedData>(DEFAULT_FIXED);
   const [entries, setEntries] = useState<Record<string, MonthEntry>>({});
@@ -315,22 +299,9 @@ export default function BudgetDashboard({
   useEffect(() => {
     const saved = localStorage.getItem("whv:theme");
     if (saved === "light" || saved === "dark") setTheme(saved);
-  }, []);
-
-  useEffect(() => {
-    if (view !== "home") return;
-    try {
-      const raw = localStorage.getItem(`whv:br_applications:${userId}`);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setBrApps(parsed);
-      } else {
-        setBrApps([]);
-      }
-    } catch {
-      setBrApps([]);
-    }
-  }, [userId, view, quickExpenses]);
+    const savedGoal = localStorage.getItem(`whv:home_goal_brl:${userId}`);
+    if (savedGoal) setGoalBrlText(savedGoal);
+  }, [userId]);
 
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
@@ -345,6 +316,19 @@ export default function BudgetDashboard({
       root.classList.add("light");
     }
     setMenuOpen(false);
+  }
+
+  function editGoalBrl() {
+    const cur = goalBrlText || "100000";
+    const input = window.prompt("Definir meta (R$):", cur);
+    if (!input) return;
+    const val = parseNumber(input);
+    if (val <= 0) return;
+    const str = String(Math.round(val));
+    setGoalBrlText(str);
+    try {
+      localStorage.setItem(`whv:home_goal_brl:${userId}`, str);
+    } catch {}
   }
 
   async function refreshQuickExpenses() {
@@ -784,28 +768,18 @@ export default function BudgetDashboard({
   }
 
   const totalAccumulated = rows.at(-1)?.accumulated ?? 0;
+  const totalBrlAccumulated = totalAccumulated * fixed.exchange_rate;
   const monthLabelNow = formatMonthLabel(selectedMonth);
   const monthNet = selectedRow?.net ?? 0;
   const monthExpenses = selectedRow?.totalExpenses ?? 0;
   const monthSavings = selectedRow?.savings ?? 0;
   const monthWeeks = currentEntry.weeks ?? 0;
 
-  const brHomeSummary = useMemo(() => {
-    const cdiPct = 13.65;
-    const applied = brApps.reduce((s, a) => s + Number(a.amountBrl || 0), 0);
-    const current = brApps.reduce((s, app) => {
-      const days = daysBetweenDate(app.date);
-      const annualRate = (cdiPct / 100) * (Number(app.cdiPercent) / 100);
-      const dailyRate = Math.pow(1 + annualRate, 1 / 365) - 1;
-      return s + Number(app.amountBrl || 0) * Math.pow(1 + dailyRate, days);
-    }, 0);
-    return { applied, current, yieldVal: Math.max(0, current - applied) };
-  }, [brApps]);
+  const goalBrl = Math.max(1, parseNumber(goalBrlText) || 100000);
+  const goalProgress = Math.min(100, Math.max(0, (totalBrlAccumulated / goalBrl) * 100));
 
   const friendsHomeSummary = useMemo(() => {
-    let iOwe = 0;
-    let theyOwe = 0;
-    const pendingFriendIds = new Set<string>();
+    const map: Record<string, { theyOwe: number; iOwe: number }> = {};
 
     quickExpenses.forEach((ex) => {
       if (ex.settled) return;
@@ -817,23 +791,60 @@ export default function BudgetDashboard({
       if (ex.paid_by === userId) {
         participants.forEach((pid) => {
           if (pid === userId) return;
-          theyOwe += share;
-          pendingFriendIds.add(pid);
+          if (!map[pid]) map[pid] = { theyOwe: 0, iOwe: 0 };
+          map[pid].theyOwe += share;
         });
       } else if (participants.includes(userId)) {
-        iOwe += share;
-        pendingFriendIds.add(ex.paid_by);
+        const payer = ex.paid_by;
+        if (!map[payer]) map[payer] = { theyOwe: 0, iOwe: 0 };
+        map[payer].iOwe += share;
       }
     });
 
-    const net = theyOwe - iOwe;
-    return { iOwe, theyOwe, net, count: pendingFriendIds.size };
-  }, [quickExpenses, userId]);
+    let totalToPay = 0;
+    let totalToReceive = 0;
+    let count = 0;
+    let topPayName = "";
+    let topPayAmount = 0;
+    let topReceiveName = "";
+    let topReceiveAmount = 0;
+
+    Object.entries(map).forEach(([friendId, data]) => {
+      const net = data.theyOwe - data.iOwe;
+      if (Math.abs(net) < 0.01) return;
+      count++;
+      const member = members.find((m) => m.id === friendId);
+      const name = member ? resolveMemberName(member.email, member.name) : "Amigo";
+
+      if (net < 0) {
+        const amt = Math.abs(net);
+        totalToPay += amt;
+        if (amt > topPayAmount) {
+          topPayAmount = amt;
+          topPayName = name;
+        }
+      } else {
+        totalToReceive += net;
+        if (net > topReceiveAmount) {
+          topReceiveAmount = net;
+          topReceiveName = name;
+        }
+      }
+    });
+
+    return {
+      totalToPay,
+      totalToReceive,
+      count,
+      topPayName,
+      topReceiveName,
+    };
+  }, [quickExpenses, members, userId]);
 
   if (loading) {
     return (
-      <div className="flex min-h-[100dvh] w-full items-center justify-center bg-zinc-950 px-4">
-        <div className="mx-auto flex w-full flex-col items-center justify-center">
+      <div className="fixed inset-0 z-[200] flex items-center justify-center bg-zinc-950">
+        <div className="flex flex-col items-center">
           <BrandLogo animate={false} large />
         </div>
       </div>
@@ -912,7 +923,7 @@ export default function BudgetDashboard({
       {savingMsg !== null && (
         <div
           role="status"
-          className={`whv-toast fixed bottom-[calc(env(safe-area-inset-bottom,0px)+92px)] left-1/2 z-[110] w-auto max-w-[85vw] rounded-2xl border px-4 py-2.5 text-center text-xs font-semibold shadow-[0_12px_32px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-xl ${
+          className={`whv-toast fixed bottom-[calc(env(safe-area-inset-bottom,0px)+96px)] left-1/2 z-[110] w-auto max-w-[85vw] rounded-2xl border px-4 py-2.5 text-center text-xs font-semibold shadow-[0_12px_32px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-xl ${
             savingMsg.isError
               ? "border-red-400/40 bg-zinc-900/90 text-red-200"
               : "border-zinc-300/30 bg-zinc-900/90"
@@ -928,50 +939,59 @@ export default function BudgetDashboard({
         </div>
       )}
 
-      {/* TELA INÍCIO */}
+      {/* TELA INÍCIO — LAYOUT DO PRINT */}
       {view === "home" && (
-        <div className="space-y-5">
-          <section className="flex flex-col items-center justify-center px-4 pt-10 pb-2 text-center">
-            <p className="text-xs font-semibold text-zinc-400">
-              Economia acumulada · NZD
-            </p>
-            <p className="mt-2 text-4xl font-black tracking-tight text-white sm:text-5xl">
-              {formatNzDollar(totalAccumulated)}
-            </p>
-            <p className="mt-1.5 text-sm font-semibold text-zinc-300">
-              {brl.format(totalAccumulated * fixed.exchange_rate)}
-            </p>
+        <div className="space-y-4">
+          {/* CARD ECONOMIA ACUMULADA (luxury animated) */}
+          <section className="whv-luxury-card rounded-3xl border border-zinc-700/50 p-5 shadow-2xl">
+            <div className="relative z-10">
+              <p className="text-center text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-300">
+                Economia acumulada · NZD
+              </p>
+
+              <p className="mt-2 text-center text-4xl font-black tracking-tight text-white sm:text-5xl">
+                {formatNzDollar(totalAccumulated)}
+              </p>
+
+              <p className="mt-1.5 text-center text-[11px] font-medium text-zinc-300">
+                ≈ {brl.format(totalBrlAccumulated)} · NZD/BRL
+              </p>
+
+              <div className="mt-5 border-t border-white/10 pt-4">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800/80">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-zinc-400 via-zinc-100 to-zinc-400 transition-all"
+                    style={{ width: `${Math.max(2, goalProgress)}%` }}
+                  />
+                </div>
+
+                <div className="mt-1.5 flex items-center justify-between text-[10px] font-medium text-zinc-400">
+                  <span>R$ 10.000</span>
+                  <button
+                    type="button"
+                    onClick={editGoalBrl}
+                    className="text-zinc-300 underline decoration-zinc-600 underline-offset-2 hover:text-white"
+                  >
+                    Meta
+                  </button>
+                  <span>{brl.format(goalBrl)}</span>
+                </div>
+              </div>
+            </div>
           </section>
 
-          <div className="h-6" />
-
-          <div className="mx-auto grid max-w-xs grid-cols-3 gap-3 pb-2">
+          {/* 3 BOTÕES QUADRADOS */}
+          <div className="grid grid-cols-3 gap-3">
             <button
               type="button"
               onClick={() => {
                 setOpenSplitFromHome(false);
                 changeView("logger");
               }}
-              className="flex flex-col items-center gap-1.5"
+              className="flex h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-zinc-800/90 bg-zinc-900/70 p-3 text-zinc-200 shadow-sm transition hover:bg-zinc-900"
             >
-              <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-zinc-900 text-zinc-100 shadow-sm transition hover:bg-zinc-800">
-                <Plus className="h-6 w-6" />
-              </span>
-              <span className="text-xs font-medium text-zinc-200">Anotar</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setOpenSplitFromHome(true);
-                changeView("logger");
-              }}
-              className="flex flex-col items-center gap-1.5"
-            >
-              <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-zinc-900 text-zinc-100 shadow-sm transition hover:bg-zinc-800">
-                <Users className="h-6 w-6" />
-              </span>
-              <span className="text-xs font-medium text-zinc-200">Dividir</span>
+              <FilePlus2 className="h-6 w-6 text-zinc-300" />
+              <span className="text-xs font-semibold">Anotar</span>
             </button>
 
             <button
@@ -980,137 +1000,112 @@ export default function BudgetDashboard({
                 setWalletTab("brasil");
                 changeView("wallet");
               }}
-              className="flex flex-col items-center gap-1.5"
+              className="flex h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-zinc-800/90 bg-zinc-900/70 p-3 text-zinc-200 shadow-sm transition hover:bg-zinc-900"
             >
-              <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-zinc-900 text-zinc-100 shadow-sm transition hover:bg-zinc-800">
-                <Wallet className="h-6 w-6" />
-              </span>
-              <span className="text-xs font-medium text-zinc-200">Carteira</span>
+              <CreditCard className="h-6 w-6 text-zinc-300" />
+              <span className="text-xs font-semibold">Carteira</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setWalletTab("amigos");
+                changeView("wallet");
+              }}
+              className="flex h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-zinc-800/90 bg-zinc-900/70 p-3 text-zinc-200 shadow-sm transition hover:bg-zinc-900"
+            >
+              <Users className="h-6 w-6 text-zinc-300" />
+              <span className="text-xs font-semibold">Amigos</span>
             </button>
           </div>
 
           {/* RESUMO DO MÊS */}
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-800 bg-zinc-950 text-zinc-300">
-                <CalendarDays className="h-4 w-4" />
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-white">Resumo do mês</h2>
+              <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[10px] font-semibold text-zinc-300">
+                {monthLabelNow} · {monthWeeks}/{calendarFridays} semanas
               </span>
-              <div>
-                <p className="text-sm font-bold text-white">Resumo do mês</p>
-                <p className="text-[11px] text-zinc-400">
-                  {monthLabelNow} · {monthWeeks}/{calendarFridays} semanas
-                </p>
-              </div>
             </div>
 
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 py-2">
-                <p className="text-[11px] text-zinc-500">Líquido</p>
-                <p className="mt-0.5 text-sm font-bold tabular-nums text-sky-400">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+                  Líquido
+                </p>
+                <p className="mt-1 text-sm font-bold tabular-nums text-sky-400">
                   {formatNzDollar(monthNet)}
                 </p>
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 py-2">
-                <p className="text-[11px] text-zinc-500">Gastos</p>
-                <p className="mt-0.5 text-sm font-bold tabular-nums text-red-400">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+                  Gastos
+                </p>
+                <p className="mt-1 text-sm font-bold tabular-nums text-red-400">
                   {formatNzDollar(monthExpenses)}
                 </p>
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 py-2">
-                <p className="text-[11px] text-zinc-500">Economia</p>
-                <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-400">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+                  Economia
+                </p>
+                <p className="mt-1 text-sm font-bold tabular-nums text-emerald-400">
                   {formatNzDollar(monthSavings)}
                 </p>
               </div>
             </div>
           </section>
 
-          {/* CARDS BRASIL + AMIGOS */}
-          <div
-            className={`grid gap-3 ${
-              friendsHomeSummary.count > 0 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"
-            }`}
-          >
+          {/* ACERTOS AMIGOS */}
+          {friendsHomeSummary.count > 0 && (
             <button
               type="button"
               onClick={() => {
-                setWalletTab("brasil");
+                setWalletTab("amigos");
                 changeView("wallet");
               }}
-              className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left shadow-sm transition hover:bg-zinc-900"
+              className="block w-full rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left shadow-sm transition hover:bg-zinc-900"
             >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
-                    <TrendingUp className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p className="text-xs font-bold text-white">Brasil · CDI</p>
-                    <p className="text-[11px] text-zinc-400">
-                      {brHomeSummary.applied > 0
-                        ? `Atual ${brl.format(brHomeSummary.current)}`
-                        : "Nenhuma aplicação ainda"}
-                    </p>
-                  </div>
-                </div>
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                  Acertos Amigos
+                </h2>
+                <p className="mt-0.5 text-[11px] text-zinc-500">
+                  Grupo de {Math.max(members.length, 3)} pessoas · Pendências ativas
+                </p>
               </div>
 
-              <div className="mt-3 flex items-end justify-between gap-2">
-                <div>
-                  <p className="text-[11px] text-zinc-500">Aplicado</p>
-                  <p className="text-base font-black tabular-nums text-white">
-                    {brl.format(brHomeSummary.applied)}
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-3">
+                  <p className="text-[9px] font-bold uppercase tracking-wider text-red-400">
+                    A pagar
+                  </p>
+                  <p className="mt-1 text-sm font-black tabular-nums text-white">
+                    {formatNzDollar(friendsHomeSummary.totalToPay)}
+                  </p>
+                  <p className="text-[10px] text-zinc-500">
+                    {friendsHomeSummary.topPayName
+                      ? `Para ${friendsHomeSummary.topPayName}`
+                      : "—"}
                   </p>
                 </div>
-                <div className="text-right">
-                  <p className="text-[11px] text-zinc-500">Rendimento</p>
-                  <p className="text-base font-black tabular-nums text-emerald-400">
-                    +{brl.format(brHomeSummary.yieldVal)}
+
+                <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-3">
+                  <p className="text-[9px] font-bold uppercase tracking-wider text-emerald-400">
+                    A receber
+                  </p>
+                  <p className="mt-1 text-sm font-black tabular-nums text-white">
+                    {formatNzDollar(friendsHomeSummary.totalToReceive)}
+                  </p>
+                  <p className="text-[10px] text-zinc-500">
+                    {friendsHomeSummary.topReceiveName
+                      ? `De ${friendsHomeSummary.topReceiveName}`
+                      : "—"}
                   </p>
                 </div>
               </div>
             </button>
-
-            {friendsHomeSummary.count > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setWalletTab("amigos");
-                  changeView("wallet");
-                }}
-                className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left shadow-sm transition hover:bg-zinc-900"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full border border-indigo-500/30 bg-indigo-500/15 text-indigo-300">
-                      <Users className="h-4 w-4" />
-                    </span>
-                    <div>
-                      <p className="text-xs font-bold text-white">Amigos · Acerto</p>
-                      <p className="text-[11px] text-zinc-400">
-                        Pendente com {friendsHomeSummary.count}{" "}
-                        {friendsHomeSummary.count === 1 ? "amigo" : "amigos"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-3 flex items-end justify-between gap-2">
-                  <p
-                    className={`text-base font-black tabular-nums ${
-                      friendsHomeSummary.net >= 0
-                        ? "text-emerald-400"
-                        : "text-red-400"
-                    }`}
-                  >
-                    {friendsHomeSummary.net >= 0
-                      ? `Te devem ${formatNzDollar(friendsHomeSummary.net)}`
-                      : `Você deve ${formatNzDollar(Math.abs(friendsHomeSummary.net))}`}
-                  </p>
-                </div>
-              </button>
-            )}
-          </div>
+          )}
         </div>
       )}
 
