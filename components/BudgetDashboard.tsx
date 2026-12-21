@@ -78,6 +78,12 @@ const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" 
 const inputClass =
   "w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-right text-sm font-bold tabular-nums text-zinc-100 placeholder:text-zinc-600 transition focus:border-teal-500 focus:outline-none";
 
+const inputClassBlue =
+  "w-full rounded-xl border border-blue-500/25 bg-blue-950/30 px-3 py-2 text-right text-sm font-bold tabular-nums text-zinc-100 placeholder:text-zinc-600 transition focus:border-blue-400 focus:outline-none";
+
+const inputClassRed =
+  "w-full rounded-xl border border-red-500/25 bg-red-950/30 px-3 py-2 text-right text-sm font-bold tabular-nums text-zinc-100 placeholder:text-zinc-600 transition focus:border-red-400 focus:outline-none";
+
 function resolveMemberName(email?: string | null, fullName?: string | null) {
   const e = (email || "").toLowerCase();
   if (e.includes("elielton")) return "Elielton";
@@ -249,12 +255,14 @@ function BrandLogo({
       </div>
 
       <div
-        className={`flex w-full items-center justify-between bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text font-medium leading-none text-transparent ${
-          large ? "mt-1.5 text-xs sm:text-sm" : "mt-0.5 text-[9.5px] sm:text-[10.5px]"
+        className={`relative mt-0.5 flex w-full items-center justify-between bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text font-medium leading-none tracking-[0.04em] text-transparent ${
+          large ? "text-xs sm:text-sm" : "text-[9.5px] sm:text-[10.5px]"
         }`}
       >
         <span>New Zealand</span>
-        <span>•</span>
+        <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 opacity-70">
+          •
+        </span>
         <span>2027/2028</span>
       </div>
     </div>
@@ -777,6 +785,7 @@ export default function BudgetDashboard({
 
   const goalBrl = Math.max(1, parseNumber(goalBrlText) || 100000);
   const goalProgress = Math.min(100, Math.max(0, (totalBrlAccumulated / goalBrl) * 100));
+  const goalNzd = goalBrl / (fixed.exchange_rate || 1);
 
   const friendsHomeSummary = useMemo(() => {
     const map: Record<string, { theyOwe: number; iOwe: number }> = {};
@@ -852,7 +861,7 @@ export default function BudgetDashboard({
   }
 
   return (
-    <div className="relative space-y-5 pb-28">
+    <div className="relative space-y-5 pb-40">
       {/* HEADER */}
       <header className="whv-header-enter relative z-[60] flex items-center justify-between gap-3 border-b border-zinc-900 pb-4">
         <BrandLogo animate />
@@ -942,24 +951,23 @@ export default function BudgetDashboard({
       {/* TELA INÍCIO */}
       {view === "home" && (
         <div className="space-y-4">
-          {/* CARD ECONOMIA ACUMULADA — MAIS ALTO */}
-                    {/* CARD ECONOMIA ACUMULADA */}
-          <section className="whv-luxury-card flex min-h-[235px] flex-col justify-between rounded-3xl border border-zinc-700/50 p-6 shadow-2xl sm:min-h-[260px] sm:p-7">
+          {/* CARD ECONOMIA ACUMULADA — MAIOR */}
+          <section className="whv-luxury-card flex min-h-[280px] flex-col justify-between rounded-3xl border border-zinc-700/50 p-6 shadow-2xl sm:min-h-[320px] sm:p-8">
             <div className="relative z-10 flex flex-1 flex-col items-center justify-center text-center">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-300">
                 Economia acumulada · NZD
               </p>
 
-              <p className="mt-3 whitespace-nowrap text-[32px] font-black leading-none tracking-tight text-white sm:text-5xl">
+              <p className="mt-4 whitespace-nowrap text-[36px] font-black leading-none tracking-tight text-white sm:text-6xl">
                 {formatNzDollar(totalAccumulated)}
               </p>
 
-              <p className="mt-2 text-xs font-medium text-zinc-300">
+              <p className="mt-2.5 text-xs font-medium text-zinc-300">
                 ≈ {brl.format(totalBrlAccumulated)} · NZD/BRL
               </p>
             </div>
 
-            <div className="relative z-10 mt-6 border-t border-white/10 pt-4">
+            <div className="relative z-10 mt-7 border-t border-white/10 pt-4">
               <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800/80">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-zinc-400 via-zinc-100 to-zinc-400 transition-all"
@@ -1020,8 +1028,12 @@ export default function BudgetDashboard({
             </button>
           </div>
 
-          {/* RESUMO DO MÊS */}
-          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
+          {/* RESUMO DO MÊS — CLICÁVEL */}
+          <button
+            type="button"
+            onClick={() => changeView("weeks")}
+            className="block w-full rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left shadow-sm transition hover:bg-zinc-900"
+          >
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-white">Resumo do mês</h2>
               <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[10px] font-semibold text-zinc-300">
@@ -1030,34 +1042,34 @@ export default function BudgetDashboard({
             </div>
 
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
                 <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
                   Líquido
                 </p>
-                <p className="mt-1 text-sm font-bold tabular-nums text-sky-400">
+                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-sky-400 sm:text-sm">
                   {formatNzDollar(monthNet)}
                 </p>
               </div>
-              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
                 <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
                   Gastos
                 </p>
-                <p className="mt-1 text-sm font-bold tabular-nums text-red-400">
+                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-red-400 sm:text-sm">
                   {formatNzDollar(monthExpenses)}
                 </p>
               </div>
-              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
                 <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
                   Economia
                 </p>
-                <p className="mt-1 text-sm font-bold tabular-nums text-emerald-400">
+                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-emerald-400 sm:text-sm">
                   {formatNzDollar(monthSavings)}
                 </p>
               </div>
             </div>
-          </section>
+          </button>
 
-          {/* ACERTOS AMIGOS — SEMPRE VISÍVEL */}
+          {/* ACERTOS AMIGOS */}
           <button
             type="button"
             onClick={() => {
@@ -1066,14 +1078,21 @@ export default function BudgetDashboard({
             }}
             className="block w-full rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left shadow-sm transition hover:bg-zinc-900"
           >
-            <div>
-              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
-                Acertos Amigos
-              </h2>
-              <p className="mt-0.5 text-[11px] text-zinc-500">
-                Grupo de {Math.max(members.length, 3)} pessoas ·{" "}
-                {friendsHomeSummary.count > 0 ? "Pendências ativas" : "Tudo em dia"}
-              </p>
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                  Acertos Amigos
+                </h2>
+                <p className="mt-0.5 text-[11px] text-zinc-500">
+                  Grupo de {Math.max(members.length, 3)} pessoas ·{" "}
+                  {friendsHomeSummary.count > 0 ? "Pendências ativas" : "Tudo em dia"}
+                </p>
+              </div>
+              {friendsHomeSummary.count === 0 && (
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                  Tudo em dia
+                </span>
+              )}
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-2">
@@ -1081,10 +1100,10 @@ export default function BudgetDashboard({
                 <p className="text-[9px] font-bold uppercase tracking-wider text-red-400">
                   A pagar
                 </p>
-                <p className="mt-1 text-sm font-black tabular-nums text-white">
+                <p className="mt-1 whitespace-nowrap text-sm font-black tabular-nums text-white">
                   {formatNzDollar(friendsHomeSummary.totalToPay)}
                 </p>
-                <p className="text-[10px] text-zinc-500">
+                <p className="truncate text-[10px] text-zinc-500">
                   {friendsHomeSummary.topPayName
                     ? `Para ${friendsHomeSummary.topPayName}`
                     : "Ninguém"}
@@ -1095,10 +1114,10 @@ export default function BudgetDashboard({
                 <p className="text-[9px] font-bold uppercase tracking-wider text-emerald-400">
                   A receber
                 </p>
-                <p className="mt-1 text-sm font-black tabular-nums text-white">
+                <p className="mt-1 whitespace-nowrap text-sm font-black tabular-nums text-white">
                   {formatNzDollar(friendsHomeSummary.totalToReceive)}
                 </p>
-                <p className="text-[10px] text-zinc-500">
+                <p className="truncate text-[10px] text-zinc-500">
                   {friendsHomeSummary.topReceiveName
                     ? `De ${friendsHomeSummary.topReceiveName}`
                     : "Ninguém"}
@@ -1160,7 +1179,7 @@ export default function BudgetDashboard({
                   <NumberInput
                     value={fixed.hourly_rate}
                     onChange={(v) => saveFixedField("hourly_rate", v)}
-                    className={inputClass}
+                    className={inputClassBlue}
                   />
                 </div>
                 <div className="grid grid-cols-[1fr_105px] items-center gap-3">
@@ -1169,12 +1188,12 @@ export default function BudgetDashboard({
                     value={fixed.hours_per_week}
                     onChange={(v) => saveFixedField("hours_per_week", v)}
                     allowDecimals={false}
-                    className={inputClass}
+                    className={inputClassBlue}
                   />
                 </div>
                 <div className="grid grid-cols-[1fr_105px] items-center gap-3 border-t border-blue-500/20 pt-2.5">
                   <span className="font-bold text-white">Salário bruto</span>
-                  <span className="text-right font-bold tabular-nums text-white">
+                  <span className="whitespace-nowrap text-right font-bold tabular-nums text-white">
                     {formatNzd(weeklyBase.gross)}
                   </span>
                 </div>
@@ -1188,7 +1207,7 @@ export default function BudgetDashboard({
                   <NumberInput
                     value={Number((fixed.holiday_pay_rate * 100).toFixed(2))}
                     onChange={(v) => saveFixedField("holiday_pay_rate", v / 100)}
-                    className={inputClass}
+                    className={inputClassBlue}
                   />
                 </div>
                 <div className="grid grid-cols-[1fr_105px] items-center gap-3">
@@ -1201,7 +1220,7 @@ export default function BudgetDashboard({
                   <NumberInput
                     value={Number((fixed.tax_rate * 100).toFixed(2))}
                     onChange={(v) => saveFixedField("tax_rate", v / 100)}
-                    className={inputClass}
+                    className={inputClassBlue}
                   />
                 </div>
               </div>
@@ -1210,7 +1229,7 @@ export default function BudgetDashboard({
                 <span className="text-xs font-bold uppercase tracking-wide text-blue-300">
                   Salário líquido
                 </span>
-                <span className="text-sm font-black tabular-nums text-blue-200">
+                <span className="whitespace-nowrap text-sm font-black tabular-nums text-blue-200">
                   {formatNzd(weeklyBase.net)}
                 </span>
               </div>
@@ -1229,7 +1248,7 @@ export default function BudgetDashboard({
                     <NumberInput
                       value={Number(draft[f.key] || 0)}
                       onChange={(v) => updateDraft(f.key, v)}
-                      className={inputClass}
+                      className={inputClassRed}
                     />
                   </div>
                 ))}
@@ -1238,7 +1257,7 @@ export default function BudgetDashboard({
                 <span className="text-xs font-bold uppercase tracking-wide text-red-300">
                   Gastos semanais totais
                 </span>
-                <span className="text-sm font-black tabular-nums text-red-200">
+                <span className="whitespace-nowrap text-sm font-black tabular-nums text-red-200">
                   {formatNzd(weeklyExpenseSum)}
                 </span>
               </div>
@@ -1267,19 +1286,19 @@ export default function BudgetDashboard({
               <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-zinc-800/80 bg-zinc-900/70 px-2 py-2 text-center text-[11px]">
                 <div>
                   <p className="text-zinc-500">Líquido</p>
-                  <p className="mt-0.5 font-bold tabular-nums text-sky-400">
+                  <p className="mt-0.5 whitespace-nowrap font-bold tabular-nums text-sky-400">
                     {formatNzd(monthNet)}
                   </p>
                 </div>
                 <div>
                   <p className="text-zinc-500">Gastos</p>
-                  <p className="mt-0.5 font-bold tabular-nums text-red-400">
+                  <p className="mt-0.5 whitespace-nowrap font-bold tabular-nums text-red-400">
                     {formatNzd(monthExpenses)}
                   </p>
                 </div>
                 <div>
                   <p className="text-zinc-500">Economia</p>
-                  <p className="mt-0.5 font-bold tabular-nums text-emerald-400">
+                  <p className="mt-0.5 whitespace-nowrap font-bold tabular-nums text-emerald-400">
                     {formatNzd(monthSavings)}
                   </p>
                 </div>
@@ -1292,7 +1311,7 @@ export default function BudgetDashboard({
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <button
                   onClick={registerWeek}
-                  className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/20 px-3 text-xs font-bold text-sky-200 transition hover:bg-sky-500/30"
+                  className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-teal-400/50 bg-teal-500/20 px-3 text-xs font-bold text-teal-200 transition hover:bg-teal-500/30"
                 >
                   <Check className="h-3.5 w-3.5" />
                   Registrar Semana
@@ -1318,6 +1337,7 @@ export default function BudgetDashboard({
           onSelectMonth={setSelectedMonth}
           onRequestDeleteMonth={setDeleteTargetMonth}
           exchangeRate={fixed.exchange_rate}
+          goalNzd={goalNzd}
         />
       )}
 
@@ -1333,6 +1353,10 @@ export default function BudgetDashboard({
           onRefreshExpenses={refreshQuickExpenses}
           onExchangeRateChange={(v) => saveFixedField("exchange_rate", v)}
           initialTab={walletTab}
+          onGoToSplit={() => {
+            setOpenSplitFromHome(true);
+            changeView("logger");
+          }}
         />
       )}
 
