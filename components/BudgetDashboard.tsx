@@ -939,43 +939,43 @@ export default function BudgetDashboard({
         </div>
       )}
 
-      {/* TELA INÍCIO — LAYOUT DO PRINT */}
+      {/* TELA INÍCIO */}
       {view === "home" && (
         <div className="space-y-4">
-          {/* CARD ECONOMIA ACUMULADA (luxury animated) */}
-          <section className="whv-luxury-card rounded-3xl border border-zinc-700/50 p-5 shadow-2xl">
-            <div className="relative z-10">
-              <p className="text-center text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-300">
+          {/* CARD ECONOMIA ACUMULADA — MAIS ALTO */}
+          <section className="whv-luxury-card flex min-h-[235px] flex-col justify-between rounded-3xl border border-zinc-700/50 p-6 shadow-2xl sm:min-h-[260px] sm:p-7">
+            <div className="relative z-10 flex flex-1 flex-col items-center justify-center text-center">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-300">
                 Economia acumulada · NZD
               </p>
 
-              <p className="mt-2 text-center text-4xl font-black tracking-tight text-white sm:text-5xl">
+              <p className="mt-3 text-5xl font-black tracking-tight text-white sm:text-6xl">
                 {formatNzDollar(totalAccumulated)}
               </p>
 
-              <p className="mt-1.5 text-center text-[11px] font-medium text-zinc-300">
+              <p className="mt-2 text-xs font-medium text-zinc-300">
                 ≈ {brl.format(totalBrlAccumulated)} · NZD/BRL
               </p>
+            </div>
 
-              <div className="mt-5 border-t border-white/10 pt-4">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800/80">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-zinc-400 via-zinc-100 to-zinc-400 transition-all"
-                    style={{ width: `${Math.max(2, goalProgress)}%` }}
-                  />
-                </div>
+            <div className="relative z-10 mt-6 border-t border-white/10 pt-4">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800/80">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-zinc-400 via-zinc-100 to-zinc-400 transition-all"
+                  style={{ width: `${Math.max(2, goalProgress)}%` }}
+                />
+              </div>
 
-                <div className="mt-1.5 flex items-center justify-between text-[10px] font-medium text-zinc-400">
-                  <span>R$ 10.000</span>
-                  <button
-                    type="button"
-                    onClick={editGoalBrl}
-                    className="text-zinc-300 underline decoration-zinc-600 underline-offset-2 hover:text-white"
-                  >
-                    Meta
-                  </button>
-                  <span>{brl.format(goalBrl)}</span>
-                </div>
+              <div className="mt-2 flex items-center justify-between text-[11px] font-medium text-zinc-400">
+                <span>R$ 10.000</span>
+                <button
+                  type="button"
+                  onClick={editGoalBrl}
+                  className="text-zinc-200 underline decoration-zinc-600 underline-offset-2 hover:text-white"
+                >
+                  Meta
+                </button>
+                <span>{brl.format(goalBrl)}</span>
               </div>
             </div>
           </section>
@@ -1056,56 +1056,55 @@ export default function BudgetDashboard({
             </div>
           </section>
 
-          {/* ACERTOS AMIGOS */}
-          {friendsHomeSummary.count > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setWalletTab("amigos");
-                changeView("wallet");
-              }}
-              className="block w-full rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left shadow-sm transition hover:bg-zinc-900"
-            >
-              <div>
-                <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
-                  Acertos Amigos
-                </h2>
-                <p className="mt-0.5 text-[11px] text-zinc-500">
-                  Grupo de {Math.max(members.length, 3)} pessoas · Pendências ativas
+          {/* ACERTOS AMIGOS — SEMPRE VISÍVEL */}
+          <button
+            type="button"
+            onClick={() => {
+              setWalletTab("amigos");
+              changeView("wallet");
+            }}
+            className="block w-full rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left shadow-sm transition hover:bg-zinc-900"
+          >
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                Acertos Amigos
+              </h2>
+              <p className="mt-0.5 text-[11px] text-zinc-500">
+                Grupo de {Math.max(members.length, 3)} pessoas ·{" "}
+                {friendsHomeSummary.count > 0 ? "Pendências ativas" : "Tudo em dia"}
+              </p>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-3">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-red-400">
+                  A pagar
+                </p>
+                <p className="mt-1 text-sm font-black tabular-nums text-white">
+                  {formatNzDollar(friendsHomeSummary.totalToPay)}
+                </p>
+                <p className="text-[10px] text-zinc-500">
+                  {friendsHomeSummary.topPayName
+                    ? `Para ${friendsHomeSummary.topPayName}`
+                    : "Ninguém"}
                 </p>
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-3">
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-red-400">
-                    A pagar
-                  </p>
-                  <p className="mt-1 text-sm font-black tabular-nums text-white">
-                    {formatNzDollar(friendsHomeSummary.totalToPay)}
-                  </p>
-                  <p className="text-[10px] text-zinc-500">
-                    {friendsHomeSummary.topPayName
-                      ? `Para ${friendsHomeSummary.topPayName}`
-                      : "—"}
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-3">
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-emerald-400">
-                    A receber
-                  </p>
-                  <p className="mt-1 text-sm font-black tabular-nums text-white">
-                    {formatNzDollar(friendsHomeSummary.totalToReceive)}
-                  </p>
-                  <p className="text-[10px] text-zinc-500">
-                    {friendsHomeSummary.topReceiveName
-                      ? `De ${friendsHomeSummary.topReceiveName}`
-                      : "—"}
-                  </p>
-                </div>
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-3">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-emerald-400">
+                  A receber
+                </p>
+                <p className="mt-1 text-sm font-black tabular-nums text-white">
+                  {formatNzDollar(friendsHomeSummary.totalToReceive)}
+                </p>
+                <p className="text-[10px] text-zinc-500">
+                  {friendsHomeSummary.topReceiveName
+                    ? `De ${friendsHomeSummary.topReceiveName}`
+                    : "Ninguém"}
+                </p>
               </div>
-            </button>
-          )}
+            </div>
+          </button>
         </div>
       )}
 
