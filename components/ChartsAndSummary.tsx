@@ -30,7 +30,6 @@ const numberBR = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 2,
 });
 const formatNzd = (value: number) => `$${numberBR.format(Number(value) || 0)}`;
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 function ChartTooltip({
   active,
@@ -108,7 +107,6 @@ export default function ChartsAndSummary({
   selectedMonth,
   onSelectMonth,
   onRequestDeleteMonth,
-  exchangeRate,
 }: Props) {
   const [chartMode, setChartMode] = useState<"bars" | "area">("bars");
 
