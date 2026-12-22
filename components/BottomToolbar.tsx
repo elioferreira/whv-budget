@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  ChevronLeft,
+  Home,
   ReceiptText,
   CalendarDays,
   BarChart3,
   Wallet,
+  ChevronLeft,
 } from "lucide-react";
 
 export type AppView = "home" | "logger" | "weeks" | "charts" | "wallet";
@@ -49,14 +50,13 @@ export default function BottomToolbar({
       const currentScrollY = window.scrollY;
       const diff = currentScrollY - lastScrollY.current;
 
-      // Evita oscilações muito pequenas
-      if (Math.abs(diff) < 8) return;
+      if (Math.abs(diff) < 6) return;
 
       if (currentScrollY > 40 && diff > 0) {
-        // Descendo a tela -> recolhe
+        // Descendo a tela -> recolhe para o canto esquerdo
         setIsCollapsed(true);
       } else if (diff < 0 || currentScrollY <= 20) {
-        // Subindo a tela ou perto do topo -> expande
+        // Subindo a tela ou perto do topo -> expande novamente
         setIsCollapsed(false);
       }
 
@@ -67,131 +67,104 @@ export default function BottomToolbar({
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const handleHomeClick = () => {
-    if (isCollapsed) {
-      setIsCollapsed(false);
-    }
-    onSelectView("home");
-  };
-
-  const iconClass = (active: boolean) =>
-    `relative flex h-11 w-11 items-center justify-center rounded-full transition-all duration-200 ${
+  const tabClass = (active: boolean) =>
+    `relative flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl py-2 transition-all duration-200 ${
       active
-        ? "text-white scale-105"
-        : "text-white/65 hover:text-white active:scale-95"
+        ? "bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_4px_12px_rgba(0,0,0,0.35)]"
+        : "text-zinc-400 hover:text-zinc-200"
     }`;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(env(safe-area-inset-bottom),14px)] pt-2">
-      <div className="pointer-events-auto relative flex items-center justify-center">
-        {/* Botão "<" na lateral esquerda */}
-        <button
-          type="button"
-          onClick={() => setIsCollapsed((prev) => !prev)}
-          aria-label={isCollapsed ? "Expandir menu" : "Recolher menu"}
-          className="absolute -left-1.5 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-zinc-950/85 text-white/90 shadow-[0_4px_12px_rgba(0,0,0,0.6)] backdrop-blur-md transition-transform active:scale-90"
-        >
-          <ChevronLeft className="h-4 w-4" strokeWidth={2.5} />
-        </button>
-
-        {/* Container principal: alterna entre pílula e círculo */}
-        <nav
-          className={`relative flex items-center overflow-hidden border border-white/15 bg-zinc-950/75 shadow-[0_14px_44px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-2xl backdrop-saturate-150 transition-all duration-300 ease-out ${
-            isCollapsed
-              ? "h-[68px] w-[68px] rounded-full"
-              : "h-[68px] w-[320px] rounded-full px-4"
-          }`}
-        >
-          {/* Estado Recolhido: apenas ícone da casa centralizado */}
-          <button
-            type="button"
-            onClick={handleHomeClick}
-            aria-label="Início"
-            className={`absolute inset-0 flex items-center justify-center transition-all duration-200 ${
-              isCollapsed
-                ? "pointer-events-auto scale-100 opacity-100"
-                : "pointer-events-none scale-75 opacity-0"
-            }`}
-          >
-            <div className="relative">
-              <SolidHomeIcon className="h-7 w-7 text-white drop-shadow-[0_2px_6px_rgba(255,255,255,0.15)]" />
-              {(pendingCount > 0 || activeView === "home") && (
-                <span className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.9)] ring-2 ring-zinc-950" />
-              )}
-            </div>
-          </button>
-
-          {/* Estado Expandido: 5 ícones distribuídos */}
-          <div
-            className={`flex w-full items-center justify-between transition-all duration-200 ${
-              isCollapsed
-                ? "pointer-events-none scale-95 opacity-0"
-                : "pointer-events-auto scale-100 opacity-100"
-            }`}
-          >
-            {/* Início */}
+    <div
+      className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 flex px-3 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 transition-all duration-300 ease-out ${
+        isCollapsed ? "justify-start pl-4" : "justify-center"
+      }`}
+    >
+      <div
+        className={`pointer-events-auto transition-all duration-300 ease-out ${
+          isCollapsed ? "w-auto" : "w-full max-w-[480px]"
+        }`}
+      >
+        {isCollapsed ? (
+          /* Estado recolhido no canto esquerdo (segunda imagem) */
+          <div className="relative flex items-center">
             <button
               type="button"
-              onClick={handleHomeClick}
-              className={iconClass(activeView === "home")}
-              aria-label="Início"
+              onClick={() => setIsCollapsed(false)}
+              aria-label="Expandir menu"
+              className="absolute -left-2 top-1/2 z-20 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-zinc-950/85 text-white/90 shadow-[0_4px_12px_rgba(0,0,0,0.6)] backdrop-blur-md active:scale-90"
             >
-              <div className="relative">
-                <SolidHomeIcon className="h-[24px] w-[24px]" />
-                {(pendingCount > 0 || activeView === "home") && (
-                  <span className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.9)] ring-2 ring-zinc-950" />
-                )}
-              </div>
+              <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2.5} />
             </button>
 
-            {/* Anotar */}
+            <button
+              type="button"
+              onClick={() => {
+                onSelectView("home");
+                setIsCollapsed(false);
+              }}
+              aria-label="Início"
+              className="flex h-[68px] w-[68px] items-center justify-center rounded-full border border-white/15 bg-zinc-900/65 shadow-[0_14px_44px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-2xl backdrop-saturate-150 transition-transform active:scale-95"
+            >
+              <SolidHomeIcon className="h-7 w-7 text-white" />
+            </button>
+          </div>
+        ) : (
+          /* Estado expandido: exatamente o design original */
+          <nav className="flex items-center justify-between gap-1 rounded-[30px] border border-white/15 bg-zinc-900/50 px-2 py-2.5 shadow-[0_14px_44px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-2xl backdrop-saturate-150">
+            <button
+              type="button"
+              onClick={() => onSelectView("home")}
+              className={tabClass(activeView === "home")}
+            >
+              <Home className="h-[22px] w-[22px]" />
+              <span className="text-[11px] font-semibold leading-none">Início</span>
+            </button>
+
             <button
               type="button"
               onClick={() => onSelectView("logger")}
-              className={iconClass(activeView === "logger")}
-              aria-label="Anotar"
+              className={`relative ${tabClass(activeView === "logger")}`}
             >
               <div className="relative">
-                <ReceiptText className="h-[23px] w-[23px]" strokeWidth={2.1} />
+                <ReceiptText className="h-[22px] w-[22px]" />
                 {pendingCount > 0 && (
-                  <span className="absolute -right-2 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-blue-500 px-1 text-[9px] font-bold text-white shadow ring-2 ring-zinc-950">
+                  <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-white px-1 text-[9px] font-bold text-zinc-900 shadow">
                     {pendingCount}
                   </span>
                 )}
               </div>
+              <span className="text-[11px] font-bold leading-none">Anotar</span>
             </button>
 
-            {/* Semanas */}
             <button
               type="button"
               onClick={() => onSelectView("weeks")}
-              className={iconClass(activeView === "weeks")}
-              aria-label="Semanas"
+              className={tabClass(activeView === "weeks")}
             >
-              <CalendarDays className="h-[23px] w-[23px]" strokeWidth={2.1} />
+              <CalendarDays className="h-[22px] w-[22px]" />
+              <span className="text-[11px] font-semibold leading-none">Semanas</span>
             </button>
 
-            {/* Gráficos */}
             <button
               type="button"
               onClick={() => onSelectView("charts")}
-              className={iconClass(activeView === "charts")}
-              aria-label="Gráficos"
+              className={tabClass(activeView === "charts")}
             >
-              <BarChart3 className="h-[23px] w-[23px]" strokeWidth={2.1} />
+              <BarChart3 className="h-[22px] w-[22px]" />
+              <span className="text-[11px] font-semibold leading-none">Gráficos</span>
             </button>
 
-            {/* Carteira */}
             <button
               type="button"
               onClick={() => onSelectView("wallet")}
-              className={iconClass(activeView === "wallet")}
-              aria-label="Carteira"
+              className={tabClass(activeView === "wallet")}
             >
-              <Wallet className="h-[23px] w-[23px]" strokeWidth={2.1} />
+              <Wallet className="h-[22px] w-[22px]" />
+              <span className="text-[11px] font-semibold leading-none">Carteira</span>
             </button>
-          </div>
-        </nav>
+          </nav>
+        )}
       </div>
     </div>
   );
