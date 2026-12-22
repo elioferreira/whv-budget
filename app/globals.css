@@ -112,3 +112,25 @@ body::-webkit-scrollbar,
   animation: luxurySheen 11s ease-in-out infinite;
   pointer-events: none;
 }
+
+/* Garante scroll normal em qualquer tela */
+html,
+body {
+  height: auto;
+  min-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* Esconde a barra de rolagem apenas no celular */
+@media (max-width: 767px) {
+  html,
+  body {
+    scrollbar-width: none;      /* Firefox */
+    -ms-overflow-style: none;   /* IE/Edge antigo */
+  }
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none;              /* Chrome/Safari */
+  }
+}
