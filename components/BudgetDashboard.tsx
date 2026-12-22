@@ -111,7 +111,6 @@ function formatDisplay(
 ): string {
   if (mode === "integer") return String(Math.round(num || 0));
   if (mode === "currency") return (Number(num) || 0).toFixed(2).replace(".", ",");
-  // percent: mostra 8 ou 31,74 (sem forçar ,00)
   return String(Number((Number(num) || 0).toFixed(2))).replace(".", ",");
 }
 
@@ -269,15 +268,17 @@ function BrandLogo({
       </div>
 
       <div
-        className={`relative mt-0.5 flex w-full items-center justify-between bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text font-medium leading-none tracking-[0.04em] text-transparent ${
+        className={`mt-0.5 flex w-full items-center justify-between font-medium leading-none tracking-[0.04em] ${
           large ? "text-xs sm:text-sm" : "text-[9.5px] sm:text-[10.5px]"
         }`}
       >
-        <span>New Zealand</span>
-        <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 opacity-70">
-          •
+        <span className="bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text text-transparent">
+          New Zealand
         </span>
-        <span>2027/2028</span>
+        <span className="text-zinc-500">•</span>
+        <span className="bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text text-transparent">
+          2027/2028
+        </span>
       </div>
     </div>
   );
@@ -309,7 +310,6 @@ export default function BudgetDashboard({
   const [fixed, setFixed] = useState<FixedData>(DEFAULT_FIXED);
   const [entries, setEntries] = useState<Record<string, MonthEntry>>({});
   const [selectedMonth, setSelectedMonth] = useState<string>("2027-09");
-  const [selectedWeek, setSelectedWeek] = useState<number>(1);
   const [draft, setDraft] = useState<ExpenseDraft>(EMPTY_DRAFT);
   const [loading, setLoading] = useState(true);
   const [savingMsg, setSavingMsg] = useState<{ text: string; isError: boolean } | null>(null);
@@ -603,12 +603,10 @@ export default function BudgetDashboard({
   const [ySel, mSel] = selectedMonth.split("-").map(Number);
   const calendarFridays = paydaysInMonth(ySel, mSel - 1, Number(fixed.payday_weekday));
 
-  useEffect(() => {
-    const nextPending = Math.min(Math.max(1, calendarFridays), (currentEntry.weeks || 0) + 1);
-    setSelectedWeek(nextPending);
-  }, [selectedMonth, currentEntry.weeks, calendarFridays]);
+  const registeredWeeks = currentEntry.weeks || 0;
+  const isMonthComplete = registeredWeeks >= calendarFridays;
+  const activeWeek = Math.min(calendarFridays, registeredWeeks + 1);
 
-  const isSelectedWeekRegistered = selectedWeek <= currentEntry.weeks;
   const weeklyExpenseSum = EXPENSE_FIELDS.reduce((sum, f) => sum + Number(draft[f.key] || 0), 0);
 
   function showMsg(text: string, isError = false) {
@@ -682,16 +680,16 @@ export default function BudgetDashboard({
   }
 
   async function registerWeek() {
-    if (currentEntry.weeks >= calendarFridays) {
+    if (registeredWeeks >= calendarFridays) {
       showMsg("Todas as semanas deste mês já foram registradas");
       return;
     }
 
-    const nextWeeks = Number(currentEntry.weeks || 0) + 1;
-    const baseGross = currentEntry.acc_gross !== undefined ? currentEntry.acc_gross : weeklyBase.gross * currentEntry.weeks;
-    const baseHoliday = currentEntry.acc_holiday_pay !== undefined ? currentEntry.acc_holiday_pay : weeklyBase.holidayPay * currentEntry.weeks;
-    const baseTax = currentEntry.acc_tax !== undefined ? currentEntry.acc_tax : weeklyBase.tax * currentEntry.weeks;
-    const baseNet = currentEntry.acc_net !== undefined ? currentEntry.acc_net : weeklyBase.net * currentEntry.weeks;
+    const nextWeeks = registeredWeeks + 1;
+    const baseGross = currentEntry.acc_gross !== undefined ? currentEntry.acc_gross : weeklyBase.gross * registeredWeeks;
+    const baseHoliday = currentEntry.acc_holiday_pay !== undefined ? currentEntry.acc_holiday_pay : weeklyBase.holidayPay * registeredWeeks;
+    const baseTax = currentEntry.acc_tax !== undefined ? currentEntry.acc_tax : weeklyBase.tax * registeredWeeks;
+    const baseNet = currentEntry.acc_net !== undefined ? currentEntry.acc_net : weeklyBase.net * registeredWeeks;
 
     const updated: MonthEntry = {
       ...currentEntry,
@@ -1044,7 +1042,7 @@ export default function BudgetDashboard({
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-white">Resumo do mês</h2>
               <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[10px] font-semibold text-zinc-300">
-                {monthLabelNow} · {currentEntry.weeks ?? 0}/{calendarFridays} semanas
+                {monthLabelNow} · {registeredWeeks}/{calendarFridays} semanas
               </span>
             </div>
 
@@ -1149,7 +1147,7 @@ export default function BudgetDashboard({
         />
       )}
 
-      {/* TELA SEMANAS — IGUAL À IMAGEM 2 */}
+      {/* TELA SEMANAS */}
       {view === "weeks" && (
         <div ref={topRef} className="space-y-4">
           {/* CARD PRINCIPAL TEAL */}
@@ -1169,7 +1167,7 @@ export default function BudgetDashboard({
                   SEMANAS
                 </h1>
                 <p className="mt-0.5 text-[11px] font-medium text-zinc-400">
-                  {monthLabelNow} · {currentEntry.weeks}/{calendarFridays} registradas
+                  {monthLabelNow} · {registeredWeeks}/{calendarFridays} registradas
                 </p>
               </div>
 
@@ -1191,67 +1189,50 @@ export default function BudgetDashboard({
               </div>
             </div>
 
-            {/* Seletor de Semanas */}
-            <div
-              className="grid gap-2"
-              style={{
-                gridTemplateColumns: `repeat(${Math.max(1, calendarFridays)}, minmax(0, 1fr))`,
-              }}
-            >
+            {/* Barra compacta de progresso das semanas (substitui os cards grandes) */}
+            <div className="flex items-center gap-1.5 rounded-2xl border border-zinc-800/80 bg-[#09090b]/80 p-1">
               {Array.from({ length: calendarFridays }).map((_, idx) => {
                 const weekNum = idx + 1;
-                const isRegistered = weekNum <= (currentEntry.weeks || 0);
-                const isSelected = weekNum === selectedWeek;
+                const isDone = weekNum <= registeredWeeks;
+                const isCurrent = !isMonthComplete && weekNum === activeWeek;
 
                 return (
-                  <button
+                  <div
                     key={weekNum}
-                    type="button"
-                    onClick={() => setSelectedWeek(weekNum)}
-                    className="flex h-[64px] flex-col items-start justify-between rounded-2xl p-2.5 text-left transition"
+                    className={`flex h-8 flex-1 items-center justify-center gap-1.5 rounded-xl text-[11px] font-bold transition ${
+                      isCurrent
+                        ? "text-white"
+                        : isDone
+                        ? "text-teal-200"
+                        : "text-zinc-500"
+                    }`}
                     style={
-                      isSelected
+                      isCurrent
+                        ? {
+                            background: "rgba(20, 184, 166, 0.18)",
+                            border: "1px solid rgba(45, 212, 191, 0.55)",
+                            boxShadow: "0 0 12px rgba(45, 212, 191, 0.14)",
+                          }
+                        : isDone
                         ? {
                             background: "rgba(20, 184, 166, 0.08)",
-                            border: "1.5px solid #2dd4bf",
-                            boxShadow: "0 0 14px rgba(45, 212, 191, 0.16)",
-                          }
-                        : isRegistered
-                        ? {
-                            background: "#121215",
-                            border: "1px solid #27272a",
+                            border: "1px solid rgba(45, 212, 191, 0.22)",
                           }
                         : {
-                            background: "#09090b",
-                            border: "1px solid #222226",
+                            background: "transparent",
+                            border: "1px solid rgba(39, 39, 42, 0.7)",
                           }
                     }
                   >
-                    {isRegistered ? (
-                      <Check className="h-3.5 w-3.5 text-zinc-400" />
+                    {isDone ? (
+                      <Check className="h-3.5 w-3.5 text-[#2dd4bf]" />
+                    ) : isCurrent ? (
+                      <span className="h-2 w-2 rounded-full bg-[#2dd4bf] shadow-[0_0_8px_#2dd4bf]" />
                     ) : (
-                      <span
-                        className="h-3.5 w-3.5 rounded-full"
-                        style={{
-                          border: isSelected
-                            ? "1.5px solid #2dd4bf"
-                            : "1px solid #71717a",
-                        }}
-                      />
+                      <span className="h-2 w-2 rounded-full border border-zinc-600" />
                     )}
-
-                    <span
-                      className={`text-[11px] font-bold leading-none ${
-                        isSelected
-                          ? "text-white"
-                          : isRegistered
-                          ? "text-zinc-200"
-                          : "text-zinc-400"
-                      }`}
-                    >
-                      Sem. {weekNum}
-                    </span>
-                  </button>
+                    <span>Sem. {weekNum}</span>
+                  </div>
                 );
               })}
             </div>
@@ -1260,12 +1241,9 @@ export default function BudgetDashboard({
             <div className="space-y-2.5 pt-1">
               <div className="flex items-center gap-1.5 text-[12px] font-semibold">
                 <span className="text-zinc-400">Ganhos ·</span>
-                <span className="text-[#2dd4bf]">Sem. {selectedWeek}</span>
-                {isSelectedWeekRegistered && (
-                  <span className="ml-auto rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-semibold text-zinc-400">
-                    Registrada
-                  </span>
-                )}
+                <span className="text-[#2dd4bf]">
+                  {isMonthComplete ? "Mês completo" : `Sem. ${activeWeek}`}
+                </span>
               </div>
 
               {/* Salário por hora */}
@@ -1410,7 +1388,8 @@ export default function BudgetDashboard({
                     value={Number(draft[f.key] || 0)}
                     onChange={(v) => updateDraft(f.key, v)}
                     mode="currency"
-                    className="w-20 shrink-0 bg-transparent text-right text-[14px] font-bold tabular-nums text-zinc-200 focus:outline-none"
+                    disabled={isMonthComplete}
+                    className="w-20 shrink-0 bg-transparent text-right text-[14px] font-bold tabular-nums text-zinc-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 </div>
               );
@@ -1424,7 +1403,7 @@ export default function BudgetDashboard({
                 RESUMO DO MÊS · {monthLabelNow}
               </span>
               <span className="rounded-full border border-zinc-700 bg-[#0a0a0c] px-2.5 py-0.5 text-[11px] font-bold text-white">
-                {currentEntry.weeks}/{calendarFridays}
+                {registeredWeeks}/{calendarFridays}
               </span>
             </div>
 
@@ -1452,7 +1431,7 @@ export default function BudgetDashboard({
             <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button
                 onClick={registerWeek}
-                disabled={currentEntry.weeks >= calendarFridays}
+                disabled={isMonthComplete}
                 className="flex h-11 items-center justify-center rounded-2xl px-3 text-[13px] font-bold text-[#5eead4] transition disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
                   background: "rgba(20, 184, 166, 0.16)",
@@ -1520,7 +1499,7 @@ export default function BudgetDashboard({
               </button>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-zinc-300">
-              Você já registrou <strong>{currentEntry.weeks} semanas</strong> em {formatMonthLabel(selectedMonth)} ({calendarFridays} sextas no mês).
+              Você já registrou <strong>{registeredWeeks} semanas</strong> em {formatMonthLabel(selectedMonth)} ({calendarFridays} sextas no mês).
             </p>
             <div className="mt-6 grid grid-cols-2 gap-2.5">
               <button
