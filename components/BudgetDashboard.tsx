@@ -241,29 +241,39 @@ function computeRowsFrozen(
 function BrandLogo({
   animate = true,
   large = false,
+  showSubtitle = true,
 }: {
   animate?: boolean;
   large?: boolean;
+  showSubtitle?: boolean;
 }) {
   const fullText = "WHVFinance";
   const [visibleCount, setVisibleCount] = useState(
     animate ? 0 : fullText.length
   );
+  const [subtitleIn, setSubtitleIn] = useState(!animate && showSubtitle);
 
   useEffect(() => {
     if (!animate) {
       setVisibleCount(fullText.length);
+      setSubtitleIn(showSubtitle);
       return;
     }
     setVisibleCount(0);
+    setSubtitleIn(false);
     let i = 0;
     const timer = setInterval(() => {
       i += 1;
       setVisibleCount(i);
-      if (i >= fullText.length) clearInterval(timer);
+      if (i >= fullText.length) {
+        clearInterval(timer);
+        if (showSubtitle) {
+          setTimeout(() => setSubtitleIn(true), 120);
+        }
+      }
     }, 80);
     return () => clearInterval(timer);
-  }, [animate]);
+  }, [animate, showSubtitle]);
 
   const shown = fullText.slice(0, visibleCount);
   const whvPart = shown.slice(0, 3);
@@ -287,19 +297,34 @@ function BrandLogo({
         )}
       </div>
 
-      <div
-        className={`mt-0.5 flex w-full items-center justify-between font-medium leading-none tracking-[0.04em] ${
-          large ? "text-xs sm:text-sm" : "text-[9.5px] sm:text-[10.5px]"
-        }`}
-      >
-        <span className="bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text text-transparent">
-          New Zealand
-        </span>
-        <span className="text-zinc-500">•</span>
-        <span className="bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text text-transparent">
-          2027/2028
-        </span>
-      </div>
+      {showSubtitle && (
+        <div
+          className="grid transition-all duration-500 ease-out"
+          style={{
+            gridTemplateRows: subtitleIn ? "1fr" : "0fr",
+            opacity: subtitleIn ? 1 : 0,
+          }}
+        >
+          <div className="overflow-hidden">
+            <div
+              className={`mt-0.5 flex w-full items-center justify-between font-medium leading-none tracking-[0.04em] transition-transform duration-500 ease-out ${
+                large ? "text-xs sm:text-sm" : "text-[9.5px] sm:text-[10.5px]"
+              }`}
+              style={{
+                transform: subtitleIn ? "translateY(0)" : "translateY(-100%)",
+              }}
+            >
+              <span className="bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text text-transparent">
+                New Zealand
+              </span>
+              <span className="text-zinc-500">•</span>
+              <span className="bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text text-transparent">
+                2027/2028
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -964,7 +989,7 @@ export default function BudgetDashboard({
     return (
       <div className="fixed inset-0 z-[200] flex items-center justify-center bg-zinc-950">
         <div className="flex flex-col items-center">
-          <BrandLogo animate={false} large />
+          <BrandLogo animate={false} large showSubtitle={false} />
         </div>
       </div>
     );
@@ -972,9 +997,8 @@ export default function BudgetDashboard({
 
   return (
     <div className="relative space-y-5 pb-44">
-      {/* HEADER — LOGO PRATEADO NOVO */}
       <header className="whv-header-enter relative z-[60] flex items-center justify-between gap-3 border-b border-zinc-900 pb-4">
-        <BrandLogo animate />
+        <BrandLogo animate showSubtitle />
 
         <div className="relative z-[70]">
           <button
@@ -1038,7 +1062,6 @@ export default function BudgetDashboard({
         </div>
       </header>
 
-      {/* TOAST */}
       {savingMsg !== null && (
         <div
           role="status"
@@ -1058,7 +1081,6 @@ export default function BudgetDashboard({
         </div>
       )}
 
-      {/* TELA INÍCIO */}
       {view === "home" && (
         <div className="space-y-4">
           <section className="whv-luxury-card flex min-h-[280px] flex-col justify-between rounded-3xl border border-zinc-700/50 p-6 shadow-2xl sm:min-h-[320px] sm:p-8">
@@ -1234,7 +1256,6 @@ export default function BudgetDashboard({
         </div>
       )}
 
-      {/* TELA ANOTAR */}
       {view === "logger" && (
         <QuickExpenseLogger
           userId={userId}
@@ -1249,10 +1270,8 @@ export default function BudgetDashboard({
         />
       )}
 
-      {/* TELA SEMANAS */}
       {view === "weeks" && (
         <div className="space-y-4">
-          {/* CARD 1 — GANHOS DESTA SEMANA */}
           <section
             className="rounded-3xl p-4 space-y-3.5"
             style={{
@@ -1402,7 +1421,6 @@ export default function BudgetDashboard({
             </div>
           </section>
 
-          {/* CARD 2 — GASTOS DA SEMANA */}
           <section
             className="rounded-3xl p-4 space-y-3"
             style={{
@@ -1484,14 +1502,13 @@ export default function BudgetDashboard({
             </div>
           </section>
 
-          {/* CARD 3 — ECONOMIZADO NA SEMANA */}
           <section
             className="rounded-3xl p-4"
             style={{
               background:
-                "linear-gradient(135deg, rgba(13, 148, 136, 0.32) 0%, rgba(20, 184, 166, 0.14) 50%, rgba(9, 9, 11, 0.96) 100%)",
-              border: "1px solid rgba(45, 212, 191, 0.48)",
-              boxShadow: "0 0 26px rgba(20, 184, 166, 0.16)",
+                "linear-gradient(135deg, rgba(13, 148, 136, 0.10) 0%, rgba(9, 9, 11, 0.96) 55%, #09090b 100%)",
+              border: "1px solid rgba(45, 212, 191, 0.22)",
+              boxShadow: "0 0 18px rgba(20, 184, 166, 0.06)",
             }}
           >
             <div className="flex items-center justify-between gap-3">
@@ -1499,18 +1516,17 @@ export default function BudgetDashboard({
                 <p className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-teal-300">
                   ECONOMIZADO NA SEMANA
                 </p>
-                <p className="mt-0.5 text-[10px] text-teal-200/75">
+                <p className="mt-0.5 text-[10px] text-zinc-500">
                   Líquido {formatNzd(weeklyNet)} − Gastos{" "}
                   {formatNzd(weeklyExpenseSum)}
                 </p>
               </div>
-              <p className="whitespace-nowrap text-lg font-black tabular-nums text-teal-200">
+              <p className="whitespace-nowrap text-lg font-black tabular-nums text-teal-300">
                 {formatNzd(weeklySavings)}
               </p>
             </div>
           </section>
 
-          {/* CARD 4 — RESUMO DO MÊS + BOTÃO PRINCIPAL */}
           <section className="rounded-3xl border border-zinc-800/90 bg-zinc-900/60 p-4 space-y-3 shadow-sm">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-extrabold uppercase tracking-[0.1em] text-zinc-300">
@@ -1552,9 +1568,9 @@ export default function BudgetDashboard({
               <button
                 onClick={registerWeek}
                 disabled={isMonthComplete}
-                className="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl border border-teal-400/50 bg-teal-500/20 px-3 text-xs font-bold text-teal-100 transition hover:bg-teal-500/30 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl border border-zinc-700/80 bg-zinc-950/80 px-3 text-xs font-bold text-zinc-100 transition hover:border-teal-500/50 hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Check className="h-4 w-4" />
+                <Check className="h-4 w-4 text-teal-400" />
                 {isMonthComplete
                   ? "Mês completo"
                   : `Salvar semana ${activeWeek}/${calendarFridays}`}
@@ -1572,7 +1588,6 @@ export default function BudgetDashboard({
         </div>
       )}
 
-      {/* TELA GRÁFICOS */}
       {view === "charts" && (
         <ChartsAndSummary
           rows={rows}
@@ -1583,8 +1598,6 @@ export default function BudgetDashboard({
         />
       )}
 
-      {/* TELA CARTEIRA */}
-            {/* TELA CARTEIRA */}
       {view === "wallet" && (
         <WalletManager
           userId={userId}
@@ -1599,7 +1612,6 @@ export default function BudgetDashboard({
         />
       )}
 
-      {/* MODAL DE ENCERRAR MÊS */}
       {showCloseModal && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
@@ -1641,7 +1653,6 @@ export default function BudgetDashboard({
         </div>
       )}
 
-      {/* MODAL DE APAGAR MÊS */}
       {deleteTargetMonth && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-red-500/40 bg-zinc-900 p-6 shadow-2xl">

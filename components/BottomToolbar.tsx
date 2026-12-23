@@ -1,171 +1,69 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import {
-  Home,
-  ReceiptText,
-  CalendarDays,
-  BarChart3,
-  Wallet,
-  ChevronLeft,
-} from "lucide-react";
+import { Home, NotebookPen, CalendarDays, BarChart3, Wallet } from "lucide-react";
 
 export type AppView = "home" | "logger" | "weeks" | "charts" | "wallet";
 
 type Props = {
   activeView: AppView;
   onSelectView: (view: AppView) => void;
-  pendingCount: number;
+  pendingCount?: number;
 };
 
-function SolidHomeIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className={className}
-      aria-hidden="true"
-    >
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M11.47 2.53a.75.75 0 0 1 1.06 0l8.5 8.5a.75.75 0 0 1-1.06 1.06L19 11.06V19a2 2 0 0 1-2 2h-3.25v-5.5a1.75 1.75 0 0 0-3.5 0V21H7a2 2 0 0 1-2-2v-7.94l-.97.97a.75.75 0 1 1-1.06-1.06l8.5-8.5Z"
-      />
-    </svg>
-  );
-}
+const NAV_ITEMS: {
+  key: AppView;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { key: "home", label: "Início", Icon: Home },
+  { key: "logger", label: "Anotar", Icon: NotebookPen },
+  { key: "weeks", label: "Semanas", Icon: CalendarDays },
+  { key: "charts", label: "Gráficos", Icon: BarChart3 },
+  { key: "wallet", label: "Carteira", Icon: Wallet },
+];
 
 export default function BottomToolbar({
   activeView,
   onSelectView,
-  pendingCount,
+  pendingCount = 0,
 }: Props) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
-  const lastScrollY = useRef(0);
-
-  useEffect(() => {
-    lastScrollY.current = window.scrollY;
-
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY;
-      const diff = currentScrollY - lastScrollY.current;
-
-      if (Math.abs(diff) < 6) return;
-
-      if (currentScrollY > 40 && diff > 0) {
-        // Descendo a tela -> recolhe para o canto esquerdo
-        setIsCollapsed(true);
-      } else if (diff < 0 || currentScrollY <= 20) {
-        // Subindo a tela ou perto do topo -> expande novamente
-        setIsCollapsed(false);
-      }
-
-      lastScrollY.current = currentScrollY;
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  const tabClass = (active: boolean) =>
-    `relative flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl py-2 transition-all duration-200 ${
-      active
-        ? "bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_4px_12px_rgba(0,0,0,0.35)]"
-        : "text-zinc-400 hover:text-zinc-200"
-    }`;
-
   return (
     <div
-      className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 flex px-3 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 transition-all duration-300 ease-out ${
-        isCollapsed ? "justify-start pl-4" : "justify-center"
-      }`}
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-3"
+      style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px), 12px)" }}
     >
-      <div
-        className={`pointer-events-auto transition-all duration-300 ease-out ${
-          isCollapsed ? "w-auto" : "w-full max-w-[480px]"
-        }`}
+      <nav
+        className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-1 rounded-[28px] border border-zinc-700/70 bg-zinc-900/85 px-2 py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl"
+        aria-label="Navegação principal"
       >
-        {isCollapsed ? (
-          /* Estado recolhido no canto esquerdo (segunda imagem) */
-          <div className="relative flex items-center">
+        {NAV_ITEMS.map(({ key, label, Icon }) => {
+          const isActive = activeView === key;
+          return (
             <button
+              key={key}
               type="button"
-              onClick={() => setIsCollapsed(false)}
-              aria-label="Expandir menu"
-              className="absolute -left-2 top-1/2 z-20 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-zinc-950/85 text-white/90 shadow-[0_4px_12px_rgba(0,0,0,0.6)] backdrop-blur-md active:scale-90"
+              onClick={() => onSelectView(key)}
+              className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-[10px] font-semibold transition ${
+                isActive
+                  ? "bg-zinc-700/80 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
             >
-              <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2.5} />
+              <Icon
+                className={`h-[19px] w-[19px] ${
+                  isActive ? "text-white" : "text-zinc-400"
+                }`}
+              />
+              <span className="truncate leading-none">{label}</span>
+              {key === "logger" && pendingCount > 0 && (
+                <span className="absolute right-1.5 top-1 inline-flex min-w-[15px] items-center justify-center rounded-full bg-sky-400 px-1 text-[9px] font-bold text-zinc-950">
+                  {pendingCount}
+                </span>
+              )}
             </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                onSelectView("home");
-                setIsCollapsed(false);
-              }}
-              aria-label="Início"
-              className="flex h-[68px] w-[68px] items-center justify-center rounded-full border border-white/15 bg-zinc-900/65 shadow-[0_14px_44px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-2xl backdrop-saturate-150 transition-transform active:scale-95"
-            >
-              <SolidHomeIcon className="h-7 w-7 text-white" />
-            </button>
-          </div>
-        ) : (
-          /* Estado expandido: exatamente o design original */
-          <nav className="flex items-center justify-between gap-1 rounded-[30px] border border-white/15 bg-zinc-900/50 px-2 py-2.5 shadow-[0_14px_44px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-2xl backdrop-saturate-150">
-            <button
-              type="button"
-              onClick={() => onSelectView("home")}
-              className={tabClass(activeView === "home")}
-            >
-              <Home className="h-[22px] w-[22px]" />
-              <span className="text-[11px] font-semibold leading-none">Início</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectView("logger")}
-              className={`relative ${tabClass(activeView === "logger")}`}
-            >
-              <div className="relative">
-                <ReceiptText className="h-[22px] w-[22px]" />
-                {pendingCount > 0 && (
-                  <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-white px-1 text-[9px] font-bold text-zinc-900 shadow">
-                    {pendingCount}
-                  </span>
-                )}
-              </div>
-              <span className="text-[11px] font-bold leading-none">Anotar</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectView("weeks")}
-              className={tabClass(activeView === "weeks")}
-            >
-              <CalendarDays className="h-[22px] w-[22px]" />
-              <span className="text-[11px] font-semibold leading-none">Semanas</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectView("charts")}
-              className={tabClass(activeView === "charts")}
-            >
-              <BarChart3 className="h-[22px] w-[22px]" />
-              <span className="text-[11px] font-semibold leading-none">Gráficos</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectView("wallet")}
-              className={tabClass(activeView === "wallet")}
-            >
-              <Wallet className="h-[22px] w-[22px]" />
-              <span className="text-[11px] font-semibold leading-none">Carteira</span>
-            </button>
-          </nav>
-        )}
-      </div>
+          );
+        })}
+      </nav>
     </div>
   );
 }

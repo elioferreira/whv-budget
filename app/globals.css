@@ -2,23 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
-html,
+html {
+  background-color: #09090b !important;
+  color: #fafafa;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   background-color: #09090b !important;
   color: #fafafa;
-  overscroll-behavior-y: none;
   -webkit-tap-highlight-color: transparent;
   overflow-x: hidden;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-html::-webkit-scrollbar,
-body::-webkit-scrollbar,
-*::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+  overscroll-behavior-y: none;
 }
 
 @media (display-mode: standalone) {
@@ -46,37 +41,18 @@ body::-webkit-scrollbar,
   animation: whvToastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Card Economia acumulada: preto -> prata em movimento lento (quiet luxury) */
 @keyframes luxuryShift {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
 @keyframes luxurySheen {
-  0% {
-    transform: translateX(-130%) rotate(12deg);
-    opacity: 0;
-  }
-  25% {
-    opacity: 0.18;
-  }
-  50% {
-    opacity: 0.28;
-  }
-  75% {
-    opacity: 0.18;
-  }
-  100% {
-    transform: translateX(130%) rotate(12deg);
-    opacity: 0;
-  }
+  0% { transform: translateX(-130%) rotate(12deg); opacity: 0; }
+  25% { opacity: 0.18; }
+  50% { opacity: 0.28; }
+  75% { opacity: 0.18; }
+  100% { transform: translateX(130%) rotate(12deg); opacity: 0; }
 }
 
 .whv-luxury-card {
@@ -113,24 +89,18 @@ body::-webkit-scrollbar,
   pointer-events: none;
 }
 
-/* Garante scroll normal em qualquer tela */
-html,
-body {
-  height: auto;
-  min-height: 100%;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-/* Esconde a barra de rolagem apenas no celular */
+/* Esconde a barra de rolagem só no celular */
 @media (max-width: 767px) {
   html,
   body {
-    scrollbar-width: none;      /* Firefox */
-    -ms-overflow-style: none;   /* IE/Edge antigo */
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
   html::-webkit-scrollbar,
-  body::-webkit-scrollbar {
-    display: none;              /* Chrome/Safari */
+  body::-webkit-scrollbar,
+  *::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
   }
 }
