@@ -972,7 +972,7 @@ export default function BudgetDashboard({
 
   return (
     <div className="relative space-y-5 pb-44">
-      {/* HEADER */}
+      {/* HEADER — LOGO PRATEADO NOVO */}
       <header className="whv-header-enter relative z-[60] flex items-center justify-between gap-3 border-b border-zinc-900 pb-4">
         <BrandLogo animate />
 
@@ -1252,7 +1252,7 @@ export default function BudgetDashboard({
       {/* TELA SEMANAS */}
       {view === "weeks" && (
         <div className="space-y-4">
-          {/* CARD 1 — GANHOS DESTA SEMANA (TEAL) */}
+          {/* CARD 1 — GANHOS DESTA SEMANA */}
           <section
             className="rounded-3xl p-4 space-y-3.5"
             style={{
@@ -1290,7 +1290,6 @@ export default function BudgetDashboard({
               </div>
             </div>
 
-            {/* Linha separando cabeçalho SEMANAS do bloco de Ganhos */}
             <div className="border-t border-teal-500/20" />
 
             <div className="space-y-2.5">
@@ -1403,7 +1402,7 @@ export default function BudgetDashboard({
             </div>
           </section>
 
-          {/* CARD 2 — GASTOS DA SEMANA (VERMELHO SUAVE) */}
+          {/* CARD 2 — GASTOS DA SEMANA */}
           <section
             className="rounded-3xl p-4 space-y-3"
             style={{
@@ -1485,7 +1484,7 @@ export default function BudgetDashboard({
             </div>
           </section>
 
-          {/* CARD 3 — ECONOMIZADO NA SEMANA (TEAL VIBRANTE) */}
+          {/* CARD 3 — ECONOMIZADO NA SEMANA */}
           <section
             className="rounded-3xl p-4"
             style={{
@@ -1585,6 +1584,7 @@ export default function BudgetDashboard({
       )}
 
       {/* TELA CARTEIRA */}
+            {/* TELA CARTEIRA */}
       {view === "wallet" && (
         <WalletManager
           userId={userId}
