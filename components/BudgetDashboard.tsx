@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Shield, LogOut, Sun, Moon, Users, CreditCard, FilePlus2 } from "lucide-react";
+import { Shield, LogOut, Sun, Moon, Users, CreditCard, FilePlus2, User, Download, FileText } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   computeRows,
@@ -16,6 +16,9 @@ import { syncWrite } from "@/lib/sync";
 import { parseNumber } from "@/lib/number";
 import { DEFAULT_FIXED } from "@/lib/defaults";
 import { useBudgetData } from "@/lib/useBudgetData";
+import { cleanFullName, cleanRevTag, fallbackNameFromEmail, memberDisplayName } from "@/lib/members";
+import { buildBackupJson, downloadTextFile, quickExpensesCsv } from "@/lib/export";
+import { todayIsoLocal } from "@/lib/date";
 import type {
   FixedData,
   GroupMember,
@@ -66,16 +69,6 @@ const numberBR = new Intl.NumberFormat("pt-BR", {
 const formatNzDollar = (v: number) => `NZ$ ${numberBR.format(Number(v) || 0)}`;
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-function resolveMemberName(email?: string | null, fullName?: string | null) {
-  const e = (email || "").toLowerCase();
-  if (e.includes("elielton")) return "Elielton";
-  if (e.includes("kamille")) return "Kamille";
-  if (e.includes("ygor")) return "Ygor";
-  if (fullName && fullName.trim()) return fullName.trim();
-  const raw = e.split("@")[0] || "Amigo";
-  return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
-}
-
 export default function BudgetDashboard({
   userId,
   isAdmin = false,
@@ -106,6 +99,15 @@ export default function BudgetDashboard({
   const [deleteTargetMonth, setDeleteTargetMonth] = useState<string | null>(null);
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [goalInputText, setGoalInputText] = useState("");
+  const [profileName, setProfileName] = useState(displayName);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profileNameInput, setProfileNameInput] = useState("");
+  const [profileRevTagInput, setProfileRevTagInput] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  useEffect(() => {
+    setProfileName(displayName);
+  }, [displayName]);
 
   function showMsg(text: string, isError = false) {
     setSavingMsg({ text, isError });
@@ -236,7 +238,9 @@ export default function BudgetDashboard({
           setMembers(
             profs.map((p) => ({
               id: String(p.id),
-              name: resolveMemberName(p.email as string, p.full_name as string | undefined),
+              name:
+                (p.full_name && String(p.full_name).trim()) ||
+                fallbackNameFromEmail(p.email as string | null | undefined),
               email: String(p.email ?? ""),
               revtag: p.revtag ? String(p.revtag) : null,
             }))
@@ -347,6 +351,69 @@ export default function BudgetDashboard({
   async function saveFixedField(field: keyof FixedData, value: number) {
     const next = { ...fixed, [field]: value };
     await persistFixed(next);
+  }
+
+  function openProfileModal() {
+    const me = members.find((m) => m.id === userId);
+    setProfileNameInput(me ? me.name : profileName);
+    setProfileRevTagInput(me?.revtag ?? "");
+    setProfileModalOpen(true);
+    setMenuOpen(false);
+  }
+
+  async function saveProfile() {
+    if (savingProfile) return;
+    setSavingProfile(true);
+    const fullName = cleanFullName(profileNameInput);
+    const revtag = cleanRevTag(profileRevTagInput);
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({ full_name: fullName || null, revtag: revtag || null })
+      .eq("id", userId);
+
+    setSavingProfile(false);
+    if (error) {
+      showMsg(`Erro ao salvar perfil: ${error.message}`, true);
+      return;
+    }
+
+    setMembers((prev) =>
+      prev.map((m) =>
+        m.id === userId
+          ? {
+              ...m,
+              name: fullName || fallbackNameFromEmail(m.email),
+              revtag: revtag || null,
+            }
+          : m
+      )
+    );
+    if (fullName) setProfileName(fullName);
+    setProfileModalOpen(false);
+    showMsg("Perfil atualizado");
+  }
+
+  function exportBackupJson() {
+    setMenuOpen(false);
+    try {
+      const content = buildBackupJson(userId, fixed, entries, quickExpenses);
+      downloadTextFile(`whv-backup-${todayIsoLocal()}.json`, content, "application/json");
+      showMsg("Backup JSON baixado");
+    } catch {
+      showMsg("Não foi possível gerar o backup", true);
+    }
+  }
+
+  function exportExpensesCsv() {
+    setMenuOpen(false);
+    try {
+      const content = quickExpensesCsv(quickExpenses, members);
+      downloadTextFile(`whv-gastos-${todayIsoLocal()}.csv`, content, "text/csv");
+      showMsg("Planilha CSV baixada");
+    } catch {
+      showMsg("Não foi possível gerar a planilha", true);
+    }
   }
 
   function updateDraft(field: keyof ExpenseDraft, value: number) {
@@ -543,7 +610,7 @@ export default function BudgetDashboard({
       if (Math.abs(net) < 0.01) return;
       count++;
       const member = members.find((m) => m.id === friendId);
-      const name = member ? resolveMemberName(member.email, member.name) : "Amigo";
+      const name = member ? memberDisplayName(member) : "Amigo";
 
       if (net < 0) {
         const amt = Math.abs(net);
@@ -611,7 +678,7 @@ export default function BudgetDashboard({
             onClick={() => setMenuOpen((p) => !p)}
             className="rounded-full border border-zinc-800 bg-zinc-900/80 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-zinc-800"
           >
-            Olá, {displayName}
+            Olá, {profileName}
           </button>
 
           {menuOpen && (
@@ -619,7 +686,7 @@ export default function BudgetDashboard({
               <div className="fixed inset-0 z-[80]" onClick={() => setMenuOpen(false)} />
               <div className="absolute right-0 top-full z-[100] mt-2 w-56 overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 p-1.5 shadow-2xl">
                 <div className="border-b border-zinc-800 px-3 py-2">
-                  <p className="text-xs font-bold text-zinc-100">Olá, {displayName}</p>
+                  <p className="text-xs font-bold text-zinc-100">Olá, {profileName}</p>
                   <p className="text-[11px] text-zinc-500">Conta WHV Finance</p>
                 </div>
 
@@ -650,6 +717,33 @@ export default function BudgetDashboard({
                       Modo escuro
                     </>
                   )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={openProfileModal}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-zinc-200 transition hover:bg-zinc-800"
+                >
+                  <User className="h-4 w-4 text-teal-400" />
+                  Meu perfil
+                </button>
+
+                <button
+                  type="button"
+                  onClick={exportBackupJson}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-zinc-200 transition hover:bg-zinc-800"
+                >
+                  <Download className="h-4 w-4 text-sky-400" />
+                  Backup completo (JSON)
+                </button>
+
+                <button
+                  type="button"
+                  onClick={exportExpensesCsv}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-zinc-200 transition hover:bg-zinc-800"
+                >
+                  <FileText className="h-4 w-4 text-emerald-400" />
+                  Gastos e amigos (CSV)
                 </button>
 
                 <form action="/auth/signout" method="post" className="w-full">
@@ -964,6 +1058,81 @@ export default function BudgetDashboard({
                 {nextMonth ? `Ir para ${formatMonthLabel(nextMonth)}` : "Concluir"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {profileModalOpen && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center rounded-full bg-zinc-800 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-300">
+                  Meu perfil
+                </span>
+                <h3 className="mt-2 text-lg font-bold text-zinc-100">Nome e Revolut</h3>
+              </div>
+              <button
+                onClick={() => setProfileModalOpen(false)}
+                className="rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+              >
+                ✕
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveProfile();
+              }}
+              className="mt-4 space-y-3"
+            >
+              <div>
+                <label htmlFor="profile-name" className="mb-1 block text-[11px] text-zinc-400">
+                  Seu nome
+                </label>
+                <input
+                  id="profile-name"
+                  type="text"
+                  autoFocus
+                  placeholder="Como os amigos veem você"
+                  value={profileNameInput}
+                  onChange={(e) => setProfileNameInput(e.target.value)}
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-teal-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label htmlFor="profile-revtag" className="mb-1 block text-[11px] text-zinc-400">
+                  Revolut RevTag
+                </label>
+                <input
+                  id="profile-revtag"
+                  type="text"
+                  placeholder="@seunome"
+                  value={profileRevTagInput}
+                  onChange={(e) => setProfileRevTagInput(e.target.value.replace(/\s/g, ""))}
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-teal-500 focus:outline-none"
+                />
+                <p className="mt-1 text-[10px] text-zinc-500">
+                  Aparece em Amigos para os outros te pagarem no Revolut.
+                </p>
+              </div>
+              <div className="mt-5 grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setProfileModalOpen(false)}
+                  className="flex h-10 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-700"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="flex h-10 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-950/60 px-3 text-xs font-semibold text-teal-200 transition hover:bg-teal-900/60 disabled:opacity-60"
+                >
+                  {savingProfile ? "Salvando..." : "Salvar perfil"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

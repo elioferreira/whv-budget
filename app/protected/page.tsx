@@ -12,11 +12,13 @@ export default async function ProtectedPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("is_admin")
+    .select("is_admin, full_name")
     .eq("id", user.id)
     .maybeSingle();
 
+  const profileName = (profile?.full_name ?? "").trim();
   const rawName =
+    profileName ||
     user.user_metadata?.full_name ||
     user.user_metadata?.name ||
     user.email?.split("@")[0] ||

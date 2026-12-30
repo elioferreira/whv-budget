@@ -15,6 +15,7 @@ import { isDebtSettled } from "@/lib/debts";
 import { parseNumber } from "@/lib/number";
 import { todayIsoLocal } from "@/lib/date";
 import { syncWrite } from "@/lib/sync";
+import { memberDisplayName, memberRevTag } from "@/lib/members";
 
 type BrApplication = {
   id: string;
@@ -64,26 +65,6 @@ function formatShortDatePt(dateStr: string): string {
   const day = String(d.getDate()).padStart(2, "0");
   const month = d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
   return `${weekday}, ${day} ${month}`;
-}
-
-function resolveName(m: GroupMember): string {
-  const e = (m.email || "").toLowerCase();
-  if (e.includes("elielton")) return "Elielton";
-  if (e.includes("kamille")) return "Kamille";
-  if (e.includes("ygor")) return "Ygor";
-  return m.name || "Amigo";
-}
-
-function resolveRevTag(m: GroupMember): string {
-  const e = (m.email || "").toLowerCase();
-  if (m.revtag && m.revtag.trim()) {
-    const t = m.revtag.trim();
-    return t.startsWith("@") ? t : `@${t}`;
-  }
-  if (e.includes("kamille")) return "@kamillebiz20";
-  if (e.includes("ygor")) return "@ygorlondero8";
-  if (e.includes("elielton")) return "@elieltonferreira";
-  return `@${(m.email || "amigo").split("@")[0]}`;
 }
 
 type Props = {
@@ -296,8 +277,8 @@ export default function WalletManager({
     return Object.entries(detailedDebts)
       .map(([friendId, data]) => {
         const m = memberMap[friendId];
-        const name = m ? resolveName(m) : "Amigo";
-        const revtag = m ? resolveRevTag(m) : "@amigo";
+        const name = m ? memberDisplayName(m) : "Amigo";
+        const revtag = m ? memberRevTag(m) : "@amigo";
         const net = data.theyOweMe - data.iOweThem;
         return {
           friendId,

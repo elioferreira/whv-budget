@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Trash2,
+  Pencil,
+  X,
   Plus,
   Check,
   ShoppingCart,
@@ -19,6 +21,7 @@ import { createClient } from "@/lib/supabase/client";
 import { parseNumber } from "@/lib/number";
 import { todayIsoLocal } from "@/lib/date";
 import { syncWrite } from "@/lib/sync";
+import { memberDisplayName } from "@/lib/members";
 import type { GroupMember, QuickCategoryKey, QuickExpenseItem } from "@/types/budget";
 
 const CATEGORIES: {
@@ -90,14 +93,6 @@ const numberBR = new Intl.NumberFormat("pt-BR", {
 });
 const formatNzd = (v: number) => `$${numberBR.format(Number(v) || 0)}`;
 
-function resolveMemberName(m: GroupMember): string {
-  const e = (m.email || "").toLowerCase();
-  if (e.includes("elielton")) return "Elielton";
-  if (e.includes("kamille")) return "Kamille";
-  if (e.includes("ygor")) return "Ygor";
-  return m.name || "Amigo";
-}
-
 type Props = {
   userId: string;
   members: GroupMember[];
@@ -132,6 +127,8 @@ export default function QuickExpenseLogger({
   const [splitGroup, setSplitGroup] = useState(initialSplitOpen);
   const [paidBy, setPaidBy] = useState(userId);
   const [excludedIds, setExcludedIds] = useState<string[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const storageKey = `whv:quick:${userId}`;
 
@@ -330,7 +327,92 @@ export default function QuickExpenseLogger({
     }
   }
 
+  function resetForm() {
+    setEditingId(null);
+    setSelectedCategory("food");
+    setAmountText("");
+    setDescription("");
+    setSplitGroup(false);
+    setPaidBy(userId);
+    setExcludedIds([]);
+  }
+
+  function startEdit(it: QuickExpenseItem) {
+    setEditingId(it.id);
+    setSelectedCategory(it.category);
+    setAmountText(Number(it.amount).toFixed(2).replace(".", ","));
+    setDescription(it.description === CAT_MAP[it.category].label ? "" : it.description);
+    const isSplit = it.split_with.length > 0;
+    setSplitGroup(isSplit);
+    setPaidBy(it.paid_by);
+    const parts = Array.from(new Set([it.paid_by, ...it.split_with]));
+    setExcludedIds(members.filter((m) => !parts.includes(m.id)).map((m) => m.id));
+    try {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch {}
+  }
+
+  async function handleSaveEdit() {
+    if (!editingId) return;
+    const amount = parseNumber(amountText);
+    if (amount <= 0) {
+      onToast("Digite um valor maior que zero.", true);
+      return;
+    }
+    const original = items.find((it) => it.id === editingId);
+    if (!original) {
+      resetForm();
+      return;
+    }
+
+    const finalParticipants = splitGroup ? participants : [];
+    const updated: QuickExpenseItem = {
+      ...original,
+      category: selectedCategory,
+      description: description.trim() || CAT_MAP[selectedCategory].label,
+      amount,
+      paid_by: splitGroup ? paidBy : userId,
+      split_with: finalParticipants,
+      settled: finalParticipants.length === 0 ? original.settled : original.settled,
+      settled_with: (original.settled_with ?? []).filter((id) => finalParticipants.includes(id)),
+    };
+
+    const next = items.map((it) => (it.id === editingId ? updated : it));
+    setItems(next);
+    onPendingChange(next.length);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {}
+    resetForm();
+
+    const res = await syncWrite(supabase, userId, {
+      kind: "update",
+      table: "quick_expenses",
+      payload: {
+        category: updated.category,
+        description: updated.description,
+        amount: updated.amount,
+        paid_by: updated.paid_by,
+        split_with: updated.split_with,
+        settled: updated.settled,
+        settled_with: updated.settled_with ?? [],
+      },
+      match: { id: updated.id },
+    });
+
+    if (!res.ok) onToast(`Erro ao salvar no banco: ${res.error}`, true);
+    else if (res.queued) onToast("Sem internet: alteração salva no aparelho, será sincronizada.");
+    else onToast("Gasto atualizado.");
+    onExpensesChanged?.();
+  }
+
+  async function handleSubmit() {
+    if (editingId) await handleSaveEdit();
+    else await handleAdd();
+  }
+
   async function handleDeleteItem(id: string) {
+    if (editingId === id) resetForm();
     const next = items.filter((it) => it.id !== id);
     setItems(next);
     onPendingChange(next.length);
@@ -346,7 +428,9 @@ export default function QuickExpenseLogger({
   }
 
   async function handleClearAll() {
+    setConfirmClear(false);
     if (items.length === 0) return;
+    resetForm();
     setItems([]);
     onPendingChange(0);
     try {
@@ -454,12 +538,23 @@ export default function QuickExpenseLogger({
 
         {/* NOVO GASTO */}
         <div className="mt-4">
-          <p className="text-xs text-zinc-300">
-            Novo gasto ·{" "}
-            <span className={`font-semibold ${CAT_MAP[selectedCategory].color}`}>
-              {CAT_MAP[selectedCategory].label}
-            </span>
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-zinc-300">
+              {editingId ? "Editando gasto" : "Novo gasto"} ·{" "}
+              <span className={`font-semibold ${CAT_MAP[selectedCategory].color}`}>
+                {CAT_MAP[selectedCategory].label}
+              </span>
+            </p>
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="text-[11px] text-zinc-400 underline decoration-zinc-600 underline-offset-2 hover:text-zinc-200"
+              >
+                Cancelar edição
+              </button>
+            )}
+          </div>
 
           <div className="mt-2 flex items-center justify-between rounded-xl border border-teal-500/40 bg-zinc-950 px-4 py-3">
             <span className="text-sm font-bold text-white">NZ$</span>
@@ -470,7 +565,7 @@ export default function QuickExpenseLogger({
               value={amountText}
               onChange={(e) => setAmountText(e.target.value.replace(/[^0-9.,-]/g, ""))}
               onKeyDown={(e) => {
-                if (e.key === "Enter") handleAdd();
+                if (e.key === "Enter") void handleSubmit();
               }}
               className="w-full bg-transparent text-right text-xl font-bold tabular-nums text-zinc-300 placeholder:text-zinc-600 focus:text-white focus:outline-none"
             />
@@ -482,7 +577,7 @@ export default function QuickExpenseLogger({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") handleAdd();
+              if (e.key === "Enter") void handleSubmit();
             }}
             className="mt-2.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-teal-500 focus:outline-none"
           />
@@ -535,7 +630,7 @@ export default function QuickExpenseLogger({
                               : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
                           }`}
                         >
-                          {resolveMemberName(m)}
+                          {memberDisplayName(m)}
                         </button>
                       );
                     })}
@@ -563,7 +658,7 @@ export default function QuickExpenseLogger({
                           } ${isPayer ? "cursor-default opacity-90" : ""}`}
                         >
                           {included && <Check className="h-3 w-3" />}
-                          {resolveMemberName(m)}
+                          {memberDisplayName(m)}
                         </button>
                       );
                     })}
@@ -585,14 +680,30 @@ export default function QuickExpenseLogger({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={handleAdd}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-teal-400/40 bg-teal-500/15 py-3 text-xs font-bold text-teal-300 transition hover:bg-teal-500/25"
-          >
-            <Plus className="h-4 w-4" />
-            Adicionar gasto
-          </button>
+          <div className="mt-3 flex gap-2">
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-3 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-700"
+              >
+                <X className="h-4 w-4" />
+                Cancelar
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleSubmit()}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-xl border py-3 text-xs font-bold transition ${
+                editingId
+                  ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                  : "border-teal-400/40 bg-teal-500/15 text-teal-300 hover:bg-teal-500/25"
+              }`}
+            >
+              {editingId ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+              {editingId ? "Salvar alterações" : "Adicionar gasto"}
+            </button>
+          </div>
         </div>
       </section>
 
@@ -605,7 +716,7 @@ export default function QuickExpenseLogger({
           {items.length > 0 && (
             <button
               type="button"
-              onClick={handleClearAll}
+              onClick={() => setConfirmClear(true)}
               className="text-[11px] text-zinc-500 underline decoration-zinc-600 underline-offset-2 hover:text-red-400"
             >
               Limpar tudo
@@ -625,10 +736,8 @@ export default function QuickExpenseLogger({
                 ? Array.from(new Set([it.paid_by, ...it.split_with]))
                 : [it.paid_by];
               const myPart = parts.includes(userId) ? Number(it.amount) / parts.length : 0;
-              const paidByName =
-                members.find((m) => m.id === it.paid_by)
-                  ? resolveMemberName(members.find((m) => m.id === it.paid_by)!)
-                  : "Alguém";
+              const payer = members.find((m) => m.id === it.paid_by);
+              const paidByName = payer ? memberDisplayName(payer) : "Alguém";
 
               return (
                 <div
@@ -667,6 +776,19 @@ export default function QuickExpenseLogger({
                     </div>
                     <button
                       type="button"
+                      aria-label="Editar gasto"
+                      onClick={() => startEdit(it)}
+                      className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition ${
+                        editingId === it.id
+                          ? "border-amber-400/50 bg-amber-500/15 text-amber-300"
+                          : "border-zinc-800 bg-zinc-900 text-zinc-500 hover:border-teal-500/40 hover:bg-teal-500/10 hover:text-teal-300"
+                      }`}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Apagar gasto"
                       onClick={() => handleDeleteItem(it.id)}
                       className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-500 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
                     >
@@ -679,6 +801,39 @@ export default function QuickExpenseLogger({
           </div>
         )}
       </section>
+
+      {confirmClear && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl border border-red-500/40 bg-zinc-900 p-6 shadow-2xl">
+            <span className="inline-flex items-center rounded-full bg-red-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-red-300">
+              Limpar anotações
+            </span>
+            <h3 className="mt-2 text-lg font-bold text-zinc-100">Apagar todos os gastos anotados?</h3>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-300">
+              {items.length === 1
+                ? "1 gasto anotado será apagado."
+                : `${items.length} gastos anotados serão apagados.`}{" "}
+              Essa ação não pode ser desfeita.
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmClear(false)}
+                className="flex h-10 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-700"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleClearAll()}
+                className="flex h-10 items-center justify-center rounded-xl bg-red-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-red-500"
+              >
+                Sim, limpar tudo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* BOTÃO FÍSICO NO FINAL DA LISTA */}
       {items.length > 0 && (
