@@ -155,22 +155,22 @@ export default function YieldTracker({
   }, [investments, cdiAnnual, exchangeRate]);
 
   return (
-    <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/40 to-zinc-900/90 p-4 shadow-sm">
-      <div className="flex items-start justify-between gap-2 border-b border-emerald-500/20 pb-3">
+    <section className="rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/40 to-zinc-900/90 p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-2 border-b border-teal-500/20 pb-3">
         <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-teal-500/30 bg-teal-500/15 text-teal-300">
             <TrendingUp className="h-4 w-4" />
           </span>
           <div>
             <h2 className="text-sm font-bold text-white">Rendimento CDB (CDI)</h2>
-            <p className="text-[11px] text-emerald-200/60">
+            <p className="text-[11px] text-teal-200/60">
               Atualiza automaticamente todo dia
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 text-[11px] text-zinc-300">
-          <RefreshCw className="h-3 w-3 text-emerald-400" />
+          <RefreshCw className="h-3 w-3 text-teal-400" />
           Hoje
         </div>
       </div>
@@ -184,7 +184,7 @@ export default function YieldTracker({
             inputMode="decimal"
             value={rateText}
             onChange={(e) => handleRateChange(e.target.value)}
-            className="w-20 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-right font-bold text-zinc-100 focus:border-sky-500 focus:outline-none"
+            className="w-20 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-right font-bold text-zinc-100 focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
           />
         </div>
 
@@ -195,19 +195,19 @@ export default function YieldTracker({
             inputMode="decimal"
             value={cdiAnnualText}
             onChange={(e) => handleCdiAnnualChange(e.target.value)}
-            className="w-20 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-right font-bold text-zinc-100 focus:border-emerald-500 focus:outline-none"
+            className="w-20 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-right font-bold text-zinc-100 focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
           />
         </div>
       </div>
 
       {/* TOTAIS */}
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3">
-          <p className="text-[11px] text-emerald-200/70">Valor atual (R$)</p>
-          <p className="mt-1 text-lg font-bold tabular-nums text-emerald-400">
+        <div className="rounded-xl border border-teal-500/20 bg-teal-500/10 p-3">
+          <p className="text-[11px] text-teal-200/70">Valor atual (R$)</p>
+          <p className="mt-1 text-lg font-bold tabular-nums text-teal-400">
             {formatBrl(computed.totalCurrent)}
           </p>
-          <p className="text-[10px] text-zinc-400">
+          <p className="text-[11px] text-zinc-400">
             Investido: {formatBrl(computed.totalInvested)}
           </p>
         </div>
@@ -217,7 +217,7 @@ export default function YieldTracker({
           <p className="mt-1 text-lg font-bold tabular-nums text-teal-300">
             +{formatBrl(computed.totalYield)}
           </p>
-          <p className="text-[10px] text-zinc-400">
+          <p className="text-[11px] text-zinc-400">
             ≈ {formatNzd(computed.totalNzdEquiv)} NZD
           </p>
         </div>
@@ -225,7 +225,7 @@ export default function YieldTracker({
 
       {/* NOVO CDB */}
       <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+        <p className="mb-2 text-[11px] font-semibold tracking-wide text-zinc-400">
           Adicionar CDB
         </p>
 
@@ -235,13 +235,13 @@ export default function YieldTracker({
             placeholder="Instituição (ex.: Nubank)"
             value={institution}
             onChange={(e) => setInstitution(e.target.value)}
-            className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+            className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-400 focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
           />
 
           <select
             value={cdiPercent}
             onChange={(e) => setCdiPercent(e.target.value)}
-            className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
+            className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-xs text-zinc-100 focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
           >
             {Array.from({ length: 21 }, (_, i) => 100 + i).map((pct) => (
               <option key={pct} value={String(pct)}>
@@ -260,12 +260,12 @@ export default function YieldTracker({
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleAdd();
               }}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-right text-xs font-bold tabular-nums text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-right text-xs font-bold tabular-nums text-zinc-100 placeholder:text-zinc-400 focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
             />
             <button
               type="button"
               onClick={handleAdd}
-              className="flex shrink-0 items-center justify-center gap-1 rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-3 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+              className="flex shrink-0 items-center justify-center gap-1 rounded-lg border border-teal-400/50 bg-teal-500/15 px-3 text-xs font-semibold text-teal-200 transition hover:bg-teal-500/25"
             >
               <Plus className="h-3.5 w-3.5" />
             </button>
@@ -282,14 +282,14 @@ export default function YieldTracker({
               className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2.5"
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-teal-500/30 bg-teal-500/15 text-teal-300">
                   <Landmark className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-zinc-100">
                     {inv.institution}
                   </p>
-                  <p className="text-[10px] text-zinc-400">
+                  <p className="text-[11px] text-zinc-400">
                     {inv.cdiPercent}% CDI · {inv.days} {inv.days === 1 ? "dia" : "dias"} rendendo
                   </p>
                 </div>
@@ -297,17 +297,17 @@ export default function YieldTracker({
 
               <div className="flex items-center gap-2">
                 <div className="text-right">
-                  <p className="text-xs font-bold tabular-nums text-emerald-400">
+                  <p className="text-xs font-bold tabular-nums text-teal-400">
                     {formatBrl(inv.currentBrl)}
                   </p>
-                  <p className="text-[10px] text-teal-300">
+                  <p className="text-[11px] text-teal-300">
                     +{formatBrl(inv.yieldBrl)}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleDelete(inv.id)}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-500 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

@@ -5,11 +5,10 @@ import Link from "next/link";
 import {
   Shield,
   LogOut,
-  Sun,
-  Moon,
   Users,
   Check,
   CreditCard,
+  X,
   FilePlus2,
   Fuel,
   Tent,
@@ -105,7 +104,7 @@ const numberBR = new Intl.NumberFormat("pt-BR", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-const formatNzd = (v: number) => `$${numberBR.format(Number(v) || 0)}`;
+const formatNzd = (v: number) => `NZ$ ${numberBR.format(Number(v) || 0)}`;
 const formatNzDollar = (v: number) => `NZ$ ${numberBR.format(Number(v) || 0)}`;
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -317,7 +316,7 @@ function BrandLogo({
               <span className="bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text text-transparent">
                 New Zealand
               </span>
-              <span className="text-zinc-500">•</span>
+              <span className="text-zinc-400">•</span>
               <span className="bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text text-transparent">
                 2027/2028
               </span>
@@ -343,13 +342,14 @@ export default function BudgetDashboard({
   const [view, setView] = useState<AppView>("home");
   const [walletTab, setWalletTab] = useState<"brasil" | "amigos">("brasil");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [pendingQuickCount, setPendingQuickCount] = useState(0);
   const [openSplitFromHome, setOpenSplitFromHome] = useState(false);
   const [lastWeekTotals, setLastWeekTotals] = useState<Record<QuickCategoryKey, number>>({
     fuel: 0, camping: 0, food: 0, internet: 0, leisure: 0, contingencies: 0,
   });
   const [goalBrlText, setGoalBrlText] = useState("100000");
+  const [showGoalModal, setShowGoalModal] = useState(false);
+  const [goalInput, setGoalInput] = useState("100000");
 
   const [fixed, setFixed] = useState<FixedData>(DEFAULT_FIXED);
   const [entries, setEntries] = useState<Record<string, MonthEntry>>({});
@@ -372,8 +372,6 @@ export default function BudgetDashboard({
   const [quickExpenses, setQuickExpenses] = useState<QuickExpenseItem[]>([]);
 
   useEffect(() => {
-    const saved = localStorage.getItem("whv:theme");
-    if (saved === "light" || saved === "dark") setTheme(saved);
     const savedGoal = localStorage.getItem(`whv:home_goal_brl:${userId}`);
     if (savedGoal) setGoalBrlText(savedGoal);
   }, [userId]);
@@ -407,32 +405,24 @@ export default function BudgetDashboard({
     fixed.tax_rate,
   ]);
 
-  function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    try { localStorage.setItem("whv:theme", next); } catch {}
-    const root = document.documentElement;
-    if (next === "dark") {
-      root.classList.add("dark");
-      root.classList.remove("light");
-    } else {
-      root.classList.remove("dark");
-      root.classList.add("light");
-    }
-    setMenuOpen(false);
+  function editGoalBrl() {
+    setGoalInput(goalBrlText || "100000");
+    setShowGoalModal(true);
   }
 
-  function editGoalBrl() {
-    const cur = goalBrlText || "100000";
-    const input = window.prompt("Definir meta (R$):", cur);
-    if (!input) return;
-    const val = parseNumber(input);
-    if (val <= 0) return;
+  function saveGoalBrl() {
+    const val = parseNumber(goalInput);
+    if (val <= 0) {
+      showMsg("Meta inválida", true);
+      return;
+    }
     const str = String(Math.round(val));
     setGoalBrlText(str);
     try {
       localStorage.setItem(`whv:home_goal_brl:${userId}`, str);
     } catch {}
+    setShowGoalModal(false);
+    showMsg("Meta atualizada");
   }
 
   async function refreshQuickExpenses() {
@@ -1015,37 +1005,19 @@ export default function BudgetDashboard({
               <div className="absolute right-0 top-full z-[100] mt-2 w-56 overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 p-1.5 shadow-2xl">
                 <div className="border-b border-zinc-800 px-3 py-2">
                   <p className="text-xs font-bold text-zinc-100">Olá, {displayName}</p>
-                  <p className="text-[11px] text-zinc-500">Conta WHV Finance</p>
+                  <p className="text-[11px] text-zinc-400">Conta WHV Finance</p>
                 </div>
 
                 {isAdmin && (
                   <Link
                     href="/protected/admin"
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-emerald-400 transition hover:bg-emerald-500/10"
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-teal-400 transition hover:bg-teal-500/10"
                   >
                     <Shield className="h-4 w-4" />
                     Painel Admin
                   </Link>
                 )}
-
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-zinc-200 transition hover:bg-zinc-800"
-                >
-                  {theme === "dark" ? (
-                    <>
-                      <Sun className="h-4 w-4 text-amber-400" />
-                      Modo claro
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="h-4 w-4 text-indigo-400" />
-                      Modo escuro
-                    </>
-                  )}
-                </button>
 
                 <form action="/auth/signout" method="post" className="w-full">
                   <button
@@ -1085,11 +1057,11 @@ export default function BudgetDashboard({
         <div className="space-y-4">
           <section className="whv-luxury-card flex min-h-[280px] flex-col justify-between rounded-3xl border border-zinc-700/50 p-6 shadow-2xl sm:min-h-[320px] sm:p-8">
             <div className="relative z-10 flex flex-1 flex-col items-center justify-center text-center">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-300">
+              <p className="text-[11px] font-semibold tracking-[0.14em] text-zinc-300">
                 Economia acumulada · NZD
               </p>
 
-              <p className="mt-4 whitespace-nowrap text-[36px] font-black leading-none tracking-tight text-white sm:text-6xl">
+              <p className="mt-4 whitespace-nowrap font-black leading-none tracking-tight text-white" style={{ fontSize: "clamp(1.75rem, 8vw, 3.75rem)" }}>
                 {formatNzDollar(totalAccumulated)}
               </p>
 
@@ -1165,22 +1137,22 @@ export default function BudgetDashboard({
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-white">Resumo do mês</h2>
-              <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[10px] font-semibold text-zinc-300">
+              <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[11px] font-semibold text-zinc-300">
                 {monthLabelNow} · {registeredWeeks}/{calendarFridays} semanas
               </span>
             </div>
 
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+                <p className="text-[11px] font-bold tracking-wide text-zinc-400">
                   Líquido
                 </p>
-                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-sky-400 sm:text-sm">
+                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-teal-300 sm:text-sm">
                   {formatNzDollar(monthNet)}
                 </p>
               </div>
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+                <p className="text-[11px] font-bold tracking-wide text-zinc-400">
                   Gastos
                 </p>
                 <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-red-400 sm:text-sm">
@@ -1188,10 +1160,10 @@ export default function BudgetDashboard({
                 </p>
               </div>
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+                <p className="text-[11px] font-bold tracking-wide text-zinc-400">
                   Economia
                 </p>
-                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-emerald-400 sm:text-sm">
+                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-teal-400 sm:text-sm">
                   {formatNzDollar(monthSavings)}
                 </p>
               </div>
@@ -1208,16 +1180,16 @@ export default function BudgetDashboard({
           >
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                <h2 className="text-xs font-bold tracking-wide text-zinc-300">
                   Acertos Amigos
                 </h2>
-                <p className="mt-0.5 text-[11px] text-zinc-500">
+                <p className="mt-0.5 text-[11px] text-zinc-400">
                   Grupo de {Math.max(members.length, 3)} pessoas ·{" "}
                   {friendsHomeSummary.count > 0 ? "Pendências ativas" : "Tudo em dia"}
                 </p>
               </div>
               {friendsHomeSummary.count === 0 && (
-                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                <span className="rounded-full border border-teal-500/30 bg-teal-500/10 px-2 py-0.5 text-[11px] font-bold text-teal-300">
                   Tudo em dia
                 </span>
               )}
@@ -1225,13 +1197,13 @@ export default function BudgetDashboard({
 
             <div className="mt-3 grid grid-cols-2 gap-2">
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-3">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-red-400">
+                <p className="text-[11px] font-bold tracking-wide text-red-400">
                   A pagar
                 </p>
                 <p className="mt-1 whitespace-nowrap text-sm font-black tabular-nums text-white">
                   {formatNzDollar(friendsHomeSummary.totalToPay)}
                 </p>
-                <p className="truncate text-[10px] text-zinc-500">
+                <p className="truncate text-[11px] text-zinc-400">
                   {friendsHomeSummary.topPayName
                     ? `Para ${friendsHomeSummary.topPayName}`
                     : "Ninguém"}
@@ -1239,13 +1211,13 @@ export default function BudgetDashboard({
               </div>
 
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-3">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-emerald-400">
+                <p className="text-[11px] font-bold tracking-wide text-teal-400">
                   A receber
                 </p>
                 <p className="mt-1 whitespace-nowrap text-sm font-black tabular-nums text-white">
                   {formatNzDollar(friendsHomeSummary.totalToReceive)}
                 </p>
-                <p className="truncate text-[10px] text-zinc-500">
+                <p className="truncate text-[11px] text-zinc-400">
                   {friendsHomeSummary.topReceiveName
                     ? `De ${friendsHomeSummary.topReceiveName}`
                     : "Ninguém"}
@@ -1283,7 +1255,7 @@ export default function BudgetDashboard({
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h1 className="text-[12px] font-extrabold uppercase tracking-[0.12em] text-teal-400">
+                <h1 className="text-[12px] font-extrabold tracking-[0.12em] text-teal-400">
                   SEMANAS
                 </h1>
                 <p className="mt-0.5 text-[11px] font-medium text-zinc-400">
@@ -1295,7 +1267,7 @@ export default function BudgetDashboard({
                 <select
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="appearance-none rounded-full border border-zinc-700/80 bg-zinc-950 px-3 py-1.5 pr-6 text-[11px] font-bold text-white focus:border-teal-500 focus:outline-none"
+                  className="appearance-none rounded-full border border-zinc-700/80 bg-zinc-950 px-3 py-1.5 pr-6 text-[11px] font-bold text-white focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
                 >
                   {MONTHS.map((m) => (
                     <option key={m} value={m} className="bg-zinc-900 text-zinc-100">
@@ -1303,7 +1275,7 @@ export default function BudgetDashboard({
                     </option>
                   ))}
                 </select>
-                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-zinc-400">
+                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-zinc-400">
                   ⌄
                 </span>
               </div>
@@ -1313,10 +1285,10 @@ export default function BudgetDashboard({
 
             <div className="space-y-2.5">
               <div>
-                <h2 className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-zinc-300">
+                <h2 className="text-[11px] font-extrabold tracking-[0.1em] text-zinc-300">
                   GANHOS DA SEMANA
                 </h2>
-                <p className="mt-0.5 text-[11px] text-zinc-500">
+                <p className="mt-0.5 text-[11px] text-zinc-400">
                   Edite conforme trabalhou nesta semana
                 </p>
               </div>
@@ -1330,9 +1302,9 @@ export default function BudgetDashboard({
                     value={weekEarnings.hourly_rate}
                     onChange={(v) => updateWeekEarning("hourly_rate", v)}
                     mode="currency"
-                    className="w-20 bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none"
+                    className="w-20 bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
                   />
-                  <span className="text-[11px] font-medium text-zinc-500">$</span>
+                  <span className="text-[11px] font-medium text-zinc-400">$</span>
                 </div>
               </div>
 
@@ -1345,9 +1317,9 @@ export default function BudgetDashboard({
                     value={weekEarnings.hours_per_week}
                     onChange={(v) => updateWeekEarning("hours_per_week", v)}
                     mode="integer"
-                    className="w-20 bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none"
+                    className="w-20 bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
                   />
-                  <span className="text-[11px] font-medium text-zinc-500">h</span>
+                  <span className="text-[11px] font-medium text-zinc-400">h</span>
                 </div>
               </div>
 
@@ -1360,9 +1332,9 @@ export default function BudgetDashboard({
                     value={Number((weekEarnings.holiday_pay_rate * 100).toFixed(2))}
                     onChange={(v) => updateWeekEarning("holiday_pay_rate", v / 100)}
                     mode="percent"
-                    className="w-20 bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none"
+                    className="w-20 bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
                   />
-                  <span className="text-[11px] font-medium text-zinc-500">%</span>
+                  <span className="text-[11px] font-medium text-zinc-400">%</span>
                 </div>
               </div>
 
@@ -1375,9 +1347,9 @@ export default function BudgetDashboard({
                     value={Number((weekEarnings.tax_rate * 100).toFixed(2))}
                     onChange={(v) => updateWeekEarning("tax_rate", v / 100)}
                     mode="percent"
-                    className="w-20 bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none"
+                    className="w-20 bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
                   />
-                  <span className="text-[11px] font-medium text-zinc-500">%</span>
+                  <span className="text-[11px] font-medium text-zinc-400">%</span>
                 </div>
               </div>
             </div>
@@ -1385,7 +1357,7 @@ export default function BudgetDashboard({
             <div className="rounded-2xl border border-teal-500/20 bg-zinc-950/80 p-3.5 space-y-2.5">
               <div className="grid grid-cols-3 gap-1.5 text-center">
                 <div>
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+                  <p className="text-[11px] font-bold tracking-wide text-zinc-400">
                     Bruto
                   </p>
                   <p className="mt-0.5 whitespace-nowrap text-[11px] font-bold tabular-nums text-zinc-200">
@@ -1393,7 +1365,7 @@ export default function BudgetDashboard({
                   </p>
                 </div>
                 <div>
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+                  <p className="text-[11px] font-bold tracking-wide text-zinc-400">
                     Holiday
                   </p>
                   <p className="mt-0.5 whitespace-nowrap text-[11px] font-bold tabular-nums text-teal-400">
@@ -1401,7 +1373,7 @@ export default function BudgetDashboard({
                   </p>
                 </div>
                 <div>
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+                  <p className="text-[11px] font-bold tracking-wide text-zinc-400">
                     Imposto
                   </p>
                   <p className="mt-0.5 whitespace-nowrap text-[11px] font-bold tabular-nums text-red-400">
@@ -1431,10 +1403,10 @@ export default function BudgetDashboard({
             }}
           >
             <div>
-              <h2 className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-zinc-300">
+              <h2 className="text-[11px] font-extrabold tracking-[0.1em] text-zinc-300">
                 GASTOS DA SEMANA
               </h2>
-              <p className="mt-0.5 text-[11px] text-zinc-500">
+              <p className="mt-0.5 text-[11px] text-zinc-400">
                 Preencha aqui ou use os gastos anotados no Anotar
               </p>
             </div>
@@ -1450,7 +1422,7 @@ export default function BudgetDashboard({
                 <button
                   type="button"
                   onClick={() => changeView("logger")}
-                  className="shrink-0 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-1 text-[10px] font-bold text-amber-200 hover:bg-amber-500/25"
+                  className="shrink-0 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-500/25"
                 >
                   Abrir Anotar
                 </button>
@@ -1477,9 +1449,9 @@ export default function BudgetDashboard({
                         onChange={(v) => updateDraft(f.key, v)}
                         mode="currency"
                         disabled={isMonthComplete}
-                        className="w-20 bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                        className="w-20 bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40 disabled:cursor-not-allowed disabled:opacity-50"
                       />
-                      <span className="text-[11px] font-medium text-zinc-500">$</span>
+                      <span className="text-[11px] font-medium text-zinc-400">$</span>
                     </div>
                   </div>
                 );
@@ -1513,10 +1485,10 @@ export default function BudgetDashboard({
           >
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-teal-300">
+                <p className="text-[11px] font-extrabold tracking-[0.08em] text-teal-300">
                   ECONOMIZADO NA SEMANA
                 </p>
-                <p className="mt-0.5 text-[10px] text-zinc-500">
+                <p className="mt-0.5 text-[11px] text-zinc-400">
                   Líquido {formatNzd(weeklyNet)} − Gastos{" "}
                   {formatNzd(weeklyExpenseSum)}
                 </p>
@@ -1529,7 +1501,7 @@ export default function BudgetDashboard({
 
           <section className="rounded-3xl border border-zinc-800/90 bg-zinc-900/60 p-4 space-y-3 shadow-sm">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-extrabold uppercase tracking-[0.1em] text-zinc-300">
+              <h2 className="text-xs font-extrabold tracking-[0.1em] text-zinc-300">
                 RESUMO DO MÊS · {monthLabelNow}
               </h2>
               <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-0.5 text-[11px] font-bold text-white">
@@ -1539,15 +1511,15 @@ export default function BudgetDashboard({
 
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+                <p className="text-[11px] font-bold tracking-wide text-zinc-400">
                   Líquido
                 </p>
-                <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-sky-400 sm:text-sm">
+                <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-teal-300 sm:text-sm">
                   {formatNzd(monthNet)}
                 </p>
               </div>
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+                <p className="text-[11px] font-bold tracking-wide text-zinc-400">
                   Gastos
                 </p>
                 <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-red-400 sm:text-sm">
@@ -1555,10 +1527,10 @@ export default function BudgetDashboard({
                 </p>
               </div>
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+                <p className="text-[11px] font-bold tracking-wide text-zinc-400">
                   Economia
                 </p>
-                <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-emerald-400 sm:text-sm">
+                <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-teal-400 sm:text-sm">
                   {formatNzd(monthSavings)}
                 </p>
               </div>
@@ -1617,7 +1589,7 @@ export default function BudgetDashboard({
           <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                <span className="inline-flex items-center rounded-full bg-teal-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-teal-300">
                   Fechamento de mês
                 </span>
                 <h3 className="mt-2 text-lg font-bold text-zinc-100">
@@ -1628,7 +1600,7 @@ export default function BudgetDashboard({
                 onClick={() => setShowCloseModal(false)}
                 className="rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-zinc-300">
@@ -1638,13 +1610,13 @@ export default function BudgetDashboard({
             <div className="mt-6 grid grid-cols-2 gap-2.5">
               <button
                 onClick={() => setShowCloseModal(false)}
-                className="flex h-10 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-950/60 px-3 text-xs font-semibold text-teal-200 transition hover:bg-teal-900/60"
+                className="flex h-10 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-700"
               >
                 Continuar no mês
               </button>
               <button
                 onClick={closeMonthAndAdvance}
-                className="flex h-10 items-center justify-center rounded-xl border border-teal-500/40 bg-teal-950/60 px-3 text-xs font-semibold text-teal-200 shadow-sm transition hover:bg-teal-900/60"
+                className="flex h-10 items-center justify-center rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-500"
               >
                 {nextMonth ? `Ir para ${formatMonthLabel(nextMonth)}` : "Concluir"}
               </button>
@@ -1669,7 +1641,7 @@ export default function BudgetDashboard({
                 onClick={() => setDeleteTargetMonth(null)}
                 className="rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-zinc-300">
@@ -1688,6 +1660,52 @@ export default function BudgetDashboard({
                 className="flex h-10 items-center justify-center rounded-xl bg-red-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-red-500"
               >
                 Sim, apagar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showGoalModal && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center rounded-full bg-teal-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-teal-300">
+                  Meta de economia
+                </span>
+                <h3 className="mt-2 text-lg font-bold text-zinc-100">
+                  Definir meta (R$)
+                </h3>
+              </div>
+              <button
+                onClick={() => setShowGoalModal(false)}
+                className="rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4">
+              <input
+                type="text"
+                inputMode="decimal"
+                value={goalInput}
+                onChange={(e) => setGoalInput(e.target.value)}
+                className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
+              />
+            </div>
+            <div className="mt-6 grid grid-cols-2 gap-2.5">
+              <button
+                onClick={() => setShowGoalModal(false)}
+                className="flex h-10 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-700"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={saveGoalBrl}
+                className="flex h-10 items-center justify-center rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-500"
+              >
+                Salvar
               </button>
             </div>
           </div>

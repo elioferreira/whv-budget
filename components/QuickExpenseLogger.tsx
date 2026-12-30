@@ -53,9 +53,9 @@ const CATEGORIES: {
   {
     key: "internet",
     label: "Internet",
-    color: "text-sky-400",
-    activeBg: "bg-sky-500/15",
-    activeBorder: "border-sky-400/50",
+    color: "text-teal-300",
+    activeBg: "bg-teal-500/15",
+    activeBorder: "border-teal-300/50",
     Icon: Wifi,
   },
   {
@@ -85,7 +85,7 @@ const numberBR = new Intl.NumberFormat("pt-BR", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-const formatNzd = (v: number) => `$${numberBR.format(Number(v) || 0)}`;
+const formatNzd = (v: number) => `NZ$ ${numberBR.format(Number(v) || 0)}`;
 
 function parseNumber(str: string): number {
   const cleaned = str.replace(",", ".").replace(/[^0-9.-]/g, "");
@@ -377,7 +377,7 @@ export default function QuickExpenseLogger({
     onExpensesChanged?.();
   }
 
-  if (loading) return <p className="p-6 text-sm text-zinc-500">Carregando anotações...</p>;
+  if (loading) return <p className="p-6 text-sm text-zinc-400">Carregando anotações...</p>;
 
   return (
     <div className="space-y-4 pb-28">
@@ -385,7 +385,7 @@ export default function QuickExpenseLogger({
       <section className="rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/40 to-zinc-900/90 p-4 shadow-sm">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-teal-400">
+            <p className="text-xs font-bold tracking-wide text-teal-400">
               Anotar Gastos
             </p>
             <p className="mt-1 text-xs text-zinc-300">
@@ -424,7 +424,7 @@ export default function QuickExpenseLogger({
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold">{cat.label}</p>
                   {exceeded && (
-                    <span className="mt-0.5 inline-flex items-center gap-0.5 text-[9px] font-semibold text-amber-400">
+                    <span className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] font-semibold text-amber-400">
                       <AlertTriangle className="h-2.5 w-2.5" />
                       acima da última semana
                     </span>
@@ -455,7 +455,7 @@ export default function QuickExpenseLogger({
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleAdd();
               }}
-              className="w-full bg-transparent text-right text-xl font-bold tabular-nums text-zinc-300 placeholder:text-zinc-600 focus:text-white focus:outline-none"
+              className="w-full bg-transparent text-right text-xl font-bold tabular-nums text-zinc-300 placeholder:text-zinc-600 focus:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
             />
           </div>
 
@@ -467,7 +467,7 @@ export default function QuickExpenseLogger({
             onKeyDown={(e) => {
               if (e.key === "Enter") handleAdd();
             }}
-            className="mt-2.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-teal-500 focus:outline-none"
+            className="mt-2.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-400 focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
           />
 
           {/* DIVIDIR COM AMIGOS */}
@@ -501,7 +501,7 @@ export default function QuickExpenseLogger({
                 )}
 
                 <div>
-                  <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+                  <label className="mb-1.5 block text-[11px] font-semibold tracking-wide text-zinc-400">
                     Quem pagou?
                   </label>
                   <div className="flex flex-wrap gap-1.5">
@@ -526,7 +526,7 @@ export default function QuickExpenseLogger({
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+                  <label className="mb-1.5 block text-[11px] font-semibold tracking-wide text-zinc-400">
                     Quem participou? ({participants.length}x)
                   </label>
                   <div className="flex flex-wrap gap-1.5">
@@ -542,7 +542,7 @@ export default function QuickExpenseLogger({
                           className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                             included
                               ? "border-teal-400/50 bg-teal-500/15 text-teal-200"
-                              : "border-zinc-700 bg-zinc-950 text-zinc-500 line-through"
+                              : "border-zinc-700 bg-zinc-950 text-zinc-400 line-through"
                           } ${isPayer ? "cursor-default opacity-90" : ""}`}
                         >
                           {included && <Check className="h-3 w-3" />}
@@ -582,14 +582,14 @@ export default function QuickExpenseLogger({
       {/* LISTA */}
       <section className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 p-4 shadow-sm">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+          <h3 className="text-xs font-bold tracking-wide text-zinc-400">
             Anotados nesta semana ({items.length})
           </h3>
           {items.length > 0 && (
             <button
               type="button"
               onClick={handleClearAll}
-              className="text-[11px] text-zinc-500 underline decoration-zinc-600 underline-offset-2 hover:text-red-400"
+              className="text-[11px] text-zinc-400 underline decoration-zinc-600 underline-offset-2 hover:text-red-400"
             >
               Limpar tudo
             </button>
@@ -597,7 +597,7 @@ export default function QuickExpenseLogger({
         </div>
 
         {items.length === 0 ? (
-          <p className="px-2 py-5 text-center text-xs text-zinc-500">
+          <p className="px-2 py-5 text-center text-xs text-zinc-400">
             Nenhum gasto anotado nesta semana.
           </p>
         ) : (
@@ -628,7 +628,7 @@ export default function QuickExpenseLogger({
                       <p className="truncate text-sm font-medium text-zinc-100">
                         {it.description}
                       </p>
-                      <p className="text-[11px] text-zinc-500">
+                      <p className="text-[11px] text-zinc-400">
                         {cat.label}
                         {it.split_with.length > 0
                           ? ` · dividido (${parts.length}x) · pagou: ${paidByName}`
@@ -643,7 +643,7 @@ export default function QuickExpenseLogger({
                         {formatNzd(it.amount)}
                       </p>
                       {it.split_with.length > 0 && (
-                        <p className="text-[10px] text-teal-300">
+                        <p className="text-[11px] text-teal-300">
                           sua parte: {formatNzd(myPart)}
                         </p>
                       )}
@@ -651,7 +651,7 @@ export default function QuickExpenseLogger({
                     <button
                       type="button"
                       onClick={() => handleDeleteItem(it.id)}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-500 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
