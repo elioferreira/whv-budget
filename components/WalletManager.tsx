@@ -12,6 +12,9 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import type { GroupMember, QuickExpenseItem, QuickCategoryKey } from "@/types/budget";
 import { isDebtSettled } from "@/lib/debts";
+import { parseNumber } from "@/lib/number";
+import { todayIsoLocal } from "@/lib/date";
+import { syncWrite } from "@/lib/sync";
 
 type BrApplication = {
   id: string;
@@ -46,12 +49,6 @@ const numberBR = new Intl.NumberFormat("pt-BR", {
 });
 const formatNzd = (v: number) => `NZ$ ${numberBR.format(Number(v) || 0)}`;
 const formatBrl = (v: number) => `R$ ${numberBR.format(Number(v) || 0)}`;
-
-function parseNumber(str: string): number {
-  const cleaned = str.replace(",", ".").replace(/[^0-9.-]/g, "");
-  const num = parseFloat(cleaned);
-  return Number.isNaN(num) ? 0 : num;
-}
 
 function daysSince(dateStr: string): number {
   const d = new Date(dateStr + "T00:00:00");
@@ -200,7 +197,7 @@ export default function WalletManager({
       return;
     }
 
-    let isoDate = new Date().toISOString().slice(0, 10);
+    let isoDate = todayIsoLocal();
     if (applyDate) {
       const parts = applyDate.split("/");
       if (parts.length === 3) {
@@ -340,6 +337,7 @@ export default function WalletManager({
   async function settleFriendExpenses(friendId: string) {
     try {
       let failed = false;
+      let errorMessage = "";
       for (const ex of expenses) {
         if (ex.settled) continue;
         if (!ex.split_with?.includes(friendId) && ex.paid_by !== friendId) continue;
@@ -355,15 +353,20 @@ export default function WalletManager({
         if (isDebtSettled(ex, debtorId)) continue;
 
         const settledWith = Array.from(new Set([...(ex.settled_with ?? []), debtorId]));
-        const { error } = await supabase
-          .from("quick_expenses")
-          .update({ settled_with: settledWith })
-          .eq("id", ex.id);
-        if (error) failed = true;
+        const res = await syncWrite(supabase, userId, {
+          kind: "update",
+          table: "quick_expenses",
+          payload: { settled_with: settledWith },
+          match: { id: ex.id },
+        });
+        if (!res.ok) {
+          failed = true;
+          if (!errorMessage) errorMessage = res.error ?? "Erro ao salvar.";
+        }
       }
       await onRefreshExpenses();
       if (failed) {
-        onToast("Alguns acertos não foram salvos. Tente de novo.", true);
+        onToast(`Não foi possível salvar o acerto: ${errorMessage}`, true);
       } else {
         onToast("Acerto marcado como concluído!");
       }

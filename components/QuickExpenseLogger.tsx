@@ -16,6 +16,9 @@ import {
   Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { parseNumber } from "@/lib/number";
+import { todayIsoLocal } from "@/lib/date";
+import { syncWrite } from "@/lib/sync";
 import type { GroupMember, QuickCategoryKey, QuickExpenseItem } from "@/types/budget";
 
 const CATEGORIES: {
@@ -86,12 +89,6 @@ const numberBR = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 2,
 });
 const formatNzd = (v: number) => `$${numberBR.format(Number(v) || 0)}`;
-
-function parseNumber(str: string): number {
-  const cleaned = str.replace(",", ".").replace(/[^0-9.-]/g, "");
-  const num = parseFloat(cleaned);
-  return Number.isNaN(num) ? 0 : num;
-}
 
 function resolveMemberName(m: GroupMember): string {
   const e = (m.email || "").toLowerCase();
@@ -174,7 +171,7 @@ export default function QuickExpenseLogger({
               amount: Number(it.amount ?? 0),
               paid_by: String(it.paid_by ?? userId),
               split_with: Array.isArray(it.split_with) ? it.split_with.map(String) : [],
-              expense_date: String(it.expense_date ?? new Date().toISOString().slice(0, 10)),
+              expense_date: String(it.expense_date ?? todayIsoLocal()),
               settled: Boolean(it.settled),
               settled_with: Array.isArray(it.settled_with) ? it.settled_with.map(String) : [],
               created_at: String(it.created_at ?? new Date().toISOString()),
@@ -207,7 +204,7 @@ export default function QuickExpenseLogger({
             amount: Number(r.amount ?? 0),
             paid_by: String(r.paid_by ?? r.user_id),
             split_with: Array.isArray(r.split_with) ? r.split_with.map(String) : [],
-            expense_date: String(r.expense_date ?? new Date().toISOString().slice(0, 10)),
+            expense_date: String(r.expense_date ?? todayIsoLocal()),
             settled: Boolean(r.settled),
             settled_with: Array.isArray(r.settled_with) ? r.settled_with.map(String) : [],
             created_at: String(r.created_at ?? new Date().toISOString()),
@@ -289,7 +286,7 @@ export default function QuickExpenseLogger({
       amount,
       paid_by: splitGroup ? paidBy : userId,
       split_with: finalParticipants,
-      expense_date: new Date().toISOString().slice(0, 10),
+      expense_date: todayIsoLocal(),
       settled: false,
       settled_with: [],
       created_at: new Date().toISOString(),
@@ -305,22 +302,29 @@ export default function QuickExpenseLogger({
     setAmountText("");
     setDescription("");
 
-    const { error } = await supabase.from("quick_expenses").insert({
-      id: newItem.id,
-      user_id: userId,
-      category: newItem.category,
-      description: newItem.description,
-      amount: newItem.amount,
-      paid_by: newItem.paid_by,
-      split_with: newItem.split_with,
-      expense_date: newItem.expense_date,
-      settled: false,
-      week_processed: false,
-      created_at: newItem.created_at,
+    const res = await syncWrite(supabase, userId, {
+      kind: "insert",
+      table: "quick_expenses",
+      payload: {
+        id: newItem.id,
+        user_id: userId,
+        category: newItem.category,
+        description: newItem.description,
+        amount: newItem.amount,
+        paid_by: newItem.paid_by,
+        split_with: newItem.split_with,
+        expense_date: newItem.expense_date,
+        settled: false,
+        week_processed: false,
+        created_at: newItem.created_at,
+      },
     });
 
-    if (error) {
-      onToast(`Erro ao salvar no banco: ${error.message}`, true);
+    if (!res.ok) {
+      onToast(`Erro ao salvar no banco: ${res.error}`, true);
+    } else if (res.queued) {
+      onToast("Sem internet: gasto salvo no aparelho, será sincronizado.");
+      onExpensesChanged?.();
     } else {
       onExpensesChanged?.();
     }
@@ -333,8 +337,12 @@ export default function QuickExpenseLogger({
     try {
       localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {}
-    const { error } = await supabase.from("quick_expenses").delete().eq("id", id);
-    if (!error) onExpensesChanged?.();
+    const res = await syncWrite(supabase, userId, {
+      kind: "delete",
+      table: "quick_expenses",
+      match: { id },
+    });
+    if (res.ok) onExpensesChanged?.();
   }
 
   async function handleClearAll() {
@@ -344,12 +352,12 @@ export default function QuickExpenseLogger({
     try {
       localStorage.setItem(storageKey, JSON.stringify([]));
     } catch {}
-    const { error } = await supabase
-      .from("quick_expenses")
-      .delete()
-      .eq("user_id", userId)
-      .eq("week_processed", false);
-    if (!error) onExpensesChanged?.();
+    await syncWrite(supabase, userId, {
+      kind: "delete",
+      table: "quick_expenses",
+      match: { user_id: userId, week_processed: false },
+    });
+    onExpensesChanged?.();
     onToast("Anotações limpas.");
   }
 
@@ -363,12 +371,18 @@ export default function QuickExpenseLogger({
 
     for (const it of items) {
       if (it.split_with.length > 0) {
-        await supabase
-          .from("quick_expenses")
-          .update({ week_processed: true })
-          .eq("id", it.id);
+        await syncWrite(supabase, userId, {
+          kind: "update",
+          table: "quick_expenses",
+          payload: { week_processed: true },
+          match: { id: it.id },
+        });
       } else {
-        await supabase.from("quick_expenses").delete().eq("id", it.id);
+        await syncWrite(supabase, userId, {
+          kind: "delete",
+          table: "quick_expenses",
+          match: { id: it.id },
+        });
       }
     }
 

@@ -3,16 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { computeRows, MONTHS } from "@/lib/calc";
+import { DEFAULT_FIXED } from "@/lib/defaults";
 import type { FixedData, MonthEntry } from "@/types/budget";
 
-const DEFAULT_FIXED: FixedData = {
-  hourly_rate: 23.95,
-  hours_per_week: 40,
-  holiday_pay_rate: 0.08,
-  tax_rate: 0.3175,
-  exchange_rate: 3.9,
-  payday_weekday: 5,
-};
 
 const nzd = new Intl.NumberFormat("en-NZ", { style: "currency", currency: "NZD" });
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -58,12 +51,12 @@ export default function AdminPanel({
       const fMap: Record<string, FixedData> = {};
       (fixedRows ?? []).forEach((row) => {
         fMap[row.user_id] = {
-          hourly_rate: Number(row.hourly_rate ?? 23.95),
-          hours_per_week: Number(row.hours_per_week ?? 40),
-          holiday_pay_rate: Number(row.holiday_pay_rate ?? 0.08),
-          tax_rate: Number(row.tax_rate ?? 0.3175),
-          exchange_rate: Number(row.exchange_rate ?? 3.9),
-          payday_weekday: Number(row.payday_weekday ?? 5),
+          hourly_rate: Number(row.hourly_rate ?? DEFAULT_FIXED.hourly_rate),
+          hours_per_week: Number(row.hours_per_week ?? DEFAULT_FIXED.hours_per_week),
+          holiday_pay_rate: Number(row.holiday_pay_rate ?? DEFAULT_FIXED.holiday_pay_rate),
+          tax_rate: Number(row.tax_rate ?? DEFAULT_FIXED.tax_rate),
+          exchange_rate: Number(row.exchange_rate ?? DEFAULT_FIXED.exchange_rate),
+          payday_weekday: Number(row.payday_weekday ?? DEFAULT_FIXED.payday_weekday),
         };
       });
       setFixedMap(fMap);
