@@ -48,11 +48,17 @@ export function computeRows(
   for (const month of months) {
     const e = entries[month];
     const weeks = e?.weeks !== undefined && e?.weeks !== null ? Number(e.weeks) : 0;
+    const hasAcc =
+      e?.acc_net !== undefined &&
+      e?.acc_net !== null &&
+      !Number.isNaN(Number(e.acc_net));
 
-    const gross = base.gross * weeks;
-    const holidayPay = base.holidayPay * weeks;
-    const tax = base.tax * weeks;
-    const net = base.net * weeks;
+    // Meses já fechados usam os valores gravados (trava pela taxa da época).
+    // Meses sem snapshot recalculam pela taxa atual.
+    const gross = hasAcc ? Number(e?.acc_gross ?? 0) : base.gross * weeks;
+    const holidayPay = hasAcc ? Number(e?.acc_holiday_pay ?? 0) : base.holidayPay * weeks;
+    const tax = hasAcc ? Number(e?.acc_tax ?? 0) : base.tax * weeks;
+    const net = hasAcc ? Number(e?.acc_net ?? 0) : base.net * weeks;
 
     // Gastos já acumulados pelas semanas registradas (NÃO multiplicar por weeks de novo)
     const fuel = Number(e?.fuel ?? 0);

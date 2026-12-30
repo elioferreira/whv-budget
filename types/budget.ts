@@ -59,6 +59,8 @@ export type QuickExpenseItem = {
   split_with: string[];
   expense_date: string;
   settled: boolean;
+  /** IDs dos devedores que já acertaram a parte deles com quem pagou. */
+  settled_with?: string[];
   created_at: string;
 };
 

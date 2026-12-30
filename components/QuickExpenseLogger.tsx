@@ -176,6 +176,7 @@ export default function QuickExpenseLogger({
               split_with: Array.isArray(it.split_with) ? it.split_with.map(String) : [],
               expense_date: String(it.expense_date ?? new Date().toISOString().slice(0, 10)),
               settled: Boolean(it.settled),
+              settled_with: Array.isArray(it.settled_with) ? it.settled_with.map(String) : [],
               created_at: String(it.created_at ?? new Date().toISOString()),
             }));
         }
@@ -208,6 +209,7 @@ export default function QuickExpenseLogger({
             split_with: Array.isArray(r.split_with) ? r.split_with.map(String) : [],
             expense_date: String(r.expense_date ?? new Date().toISOString().slice(0, 10)),
             settled: Boolean(r.settled),
+            settled_with: Array.isArray(r.settled_with) ? r.settled_with.map(String) : [],
             created_at: String(r.created_at ?? new Date().toISOString()),
           }));
 
@@ -289,6 +291,7 @@ export default function QuickExpenseLogger({
       split_with: finalParticipants,
       expense_date: new Date().toISOString().slice(0, 10),
       settled: false,
+      settled_with: [],
       created_at: new Date().toISOString(),
     };
 

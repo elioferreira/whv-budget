@@ -2,10 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Users,
-  Wallet,
-  Copy,
-  Check,
   Fuel,
   ShoppingCart,
   Tent,
@@ -15,6 +11,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { GroupMember, QuickExpenseItem, QuickCategoryKey } from "@/types/budget";
+import { isDebtSettled } from "@/lib/debts";
 
 type BrApplication = {
   id: string;
@@ -267,6 +264,7 @@ export default function WalletManager({
       if (ex.paid_by === userId) {
         participants.forEach((pid) => {
           if (pid === userId) return;
+          if (isDebtSettled(ex, pid)) return;
           if (!map[pid]) map[pid] = { theyOweMe: 0, iOweThem: 0, items: [] };
           map[pid].theyOweMe += share;
           map[pid].items.push({
@@ -279,6 +277,7 @@ export default function WalletManager({
           });
         });
       } else if (participants.includes(userId)) {
+        if (isDebtSettled(ex, userId)) return;
         const payer = ex.paid_by;
         if (!map[payer]) map[payer] = { theyOweMe: 0, iOweThem: 0, items: [] };
         map[payer].iOweThem += share;
@@ -340,17 +339,34 @@ export default function WalletManager({
 
   async function settleFriendExpenses(friendId: string) {
     try {
+      let failed = false;
       for (const ex of expenses) {
         if (ex.settled) continue;
         if (!ex.split_with?.includes(friendId) && ex.paid_by !== friendId) continue;
+
+        // Quita só a parte de quem deve: o amigo (se você pagou) ou você (se ele pagou).
+        let debtorId: string | null = null;
         if (ex.paid_by === userId && ex.split_with.includes(friendId)) {
-          await supabase.from("quick_expenses").update({ settled: true }).eq("id", ex.id);
+          debtorId = friendId;
         } else if (ex.paid_by === friendId && ex.split_with.includes(userId)) {
-          await supabase.from("quick_expenses").update({ settled: true }).eq("id", ex.id);
+          debtorId = userId;
         }
+        if (!debtorId) continue;
+        if (isDebtSettled(ex, debtorId)) continue;
+
+        const settledWith = Array.from(new Set([...(ex.settled_with ?? []), debtorId]));
+        const { error } = await supabase
+          .from("quick_expenses")
+          .update({ settled_with: settledWith })
+          .eq("id", ex.id);
+        if (error) failed = true;
       }
       await onRefreshExpenses();
-      onToast("Acerto marcado como concluído!");
+      if (failed) {
+        onToast("Alguns acertos não foram salvos. Tente de novo.", true);
+      } else {
+        onToast("Acerto marcado como concluído!");
+      }
     } catch {
       onToast("Erro ao marcar como acertado.", true);
     }

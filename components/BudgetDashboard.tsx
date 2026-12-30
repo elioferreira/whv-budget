@@ -20,16 +20,17 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
+  computeRows,
   computeWeeklyBase,
   formatMonthLabel,
   MONTHS,
   paydaysInMonth,
 } from "@/lib/calc";
+import { isDebtSettled } from "@/lib/debts";
 import type {
   FixedData,
   GroupMember,
   MonthEntry,
-  MonthRow,
   QuickCategoryKey,
   QuickExpenseItem,
 } from "@/types/budget";
@@ -180,62 +181,6 @@ function NumberInput({
       className={className}
     />
   );
-}
-
-function computeRowsFrozen(
-  fixed: FixedData,
-  months: string[],
-  entries: Record<string, MonthEntry>
-): MonthRow[] {
-  const base = computeWeeklyBase(fixed);
-  let accumulated = 0;
-  const rows: MonthRow[] = [];
-
-  for (const month of months) {
-    const e = entries[month];
-    const weeks = e?.weeks !== undefined && e?.weeks !== null ? Number(e.weeks) : 0;
-    const hasAcc =
-      e?.acc_net !== undefined &&
-      e?.acc_net !== null &&
-      !Number.isNaN(Number(e.acc_net));
-
-    const gross = hasAcc ? Number(e?.acc_gross ?? 0) : base.gross * weeks;
-    const holidayPay = hasAcc ? Number(e?.acc_holiday_pay ?? 0) : base.holidayPay * weeks;
-    const tax = hasAcc ? Number(e?.acc_tax ?? 0) : base.tax * weeks;
-    const net = hasAcc ? Number(e?.acc_net ?? 0) : base.net * weeks;
-
-    const fuel = Number(e?.fuel ?? 0);
-    const camping = Number(e?.camping ?? 0);
-    const food = Number(e?.food ?? 0);
-    const internet = Number(e?.internet ?? 0);
-    const leisure = Number(e?.leisure ?? 0);
-    const contingencies = Number(e?.contingencies ?? 0);
-
-    const totalExpenses = fuel + camping + food + internet + leisure + contingencies;
-    const savings = net - totalExpenses;
-    accumulated += savings;
-
-    rows.push({
-      month,
-      label: formatMonthLabel(month),
-      weeks,
-      gross,
-      holidayPay,
-      tax,
-      net,
-      fuel,
-      camping,
-      food,
-      internet,
-      leisure,
-      contingencies,
-      totalExpenses,
-      savings,
-      accumulated,
-    });
-  }
-
-  return rows;
 }
 
 function BrandLogo({
@@ -450,6 +395,7 @@ export default function BudgetDashboard({
             split_with: Array.isArray(r.split_with) ? r.split_with.map(String) : [],
             expense_date: String(r.expense_date ?? ""),
             settled: Boolean(r.settled),
+            settled_with: Array.isArray(r.settled_with) ? r.settled_with.map(String) : [],
             created_at: String(r.created_at ?? ""),
           }))
         );
@@ -488,6 +434,7 @@ export default function BudgetDashboard({
               split_with: Array.isArray(r.split_with) ? r.split_with.map(String) : [],
               expense_date: String(r.expense_date ?? ""),
               settled: Boolean(r.settled),
+              settled_with: Array.isArray(r.settled_with) ? r.settled_with.map(String) : [],
               created_at: String(r.created_at ?? ""),
             }))
           );
@@ -670,7 +617,7 @@ export default function BudgetDashboard({
     load();
   }, [userId]);
 
-  const rows = useMemo(() => computeRowsFrozen(fixed, MONTHS, entries), [fixed, entries]);
+  const rows = useMemo(() => computeRows(fixed, MONTHS, entries), [fixed, entries]);
 
   const weekBase = useMemo(
     () => computeWeeklyBase({ ...fixed, ...weekEarnings }),
@@ -935,10 +882,12 @@ export default function BudgetDashboard({
       if (ex.paid_by === userId) {
         participants.forEach((pid) => {
           if (pid === userId) return;
+          if (isDebtSettled(ex, pid)) return;
           if (!map[pid]) map[pid] = { theyOwe: 0, iOwe: 0 };
           map[pid].theyOwe += share;
         });
       } else if (participants.includes(userId)) {
+        if (isDebtSettled(ex, userId)) return;
         const payer = ex.paid_by;
         if (!map[payer]) map[payer] = { theyOwe: 0, iOwe: 0 };
         map[payer].iOwe += share;

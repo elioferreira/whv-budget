@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { computeRows, computeWeeklyBase, MONTHS } from "@/lib/calc";
+import { computeRows, MONTHS } from "@/lib/calc";
 import type { FixedData, MonthEntry } from "@/types/budget";
 
 const DEFAULT_FIXED: FixedData = {
@@ -71,9 +71,17 @@ export default function AdminPanel({
       const eMap: Record<string, Record<string, MonthEntry>> = {};
       (entryRows ?? []).forEach((row) => {
         if (!eMap[row.user_id]) eMap[row.user_id] = {};
+        const hasAcc =
+          row.acc_net !== null &&
+          row.acc_net !== undefined &&
+          !Number.isNaN(Number(row.acc_net));
         eMap[row.user_id][row.month] = {
           month: row.month,
           weeks: Number(row.weeks ?? 0),
+          acc_gross: hasAcc ? Number(row.acc_gross ?? 0) : undefined,
+          acc_holiday_pay: hasAcc ? Number(row.acc_holiday_pay ?? 0) : undefined,
+          acc_tax: hasAcc ? Number(row.acc_tax ?? 0) : undefined,
+          acc_net: hasAcc ? Number(row.acc_net ?? 0) : undefined,
           fuel: Number(row.fuel ?? 0),
           camping: Number(row.camping ?? 0),
           food: Number(row.food ?? 0),
