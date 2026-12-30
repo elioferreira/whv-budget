@@ -5,7 +5,9 @@ import Link from "next/link";
 import {
   Shield,
   LogOut,
+  Users,
   Check,
+  CreditCard,
   X,
   FilePlus2,
   Fuel,
@@ -1090,16 +1092,82 @@ export default function BudgetDashboard({
             </div>
           </section>
 
+          <div className="grid grid-cols-3 gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setOpenSplitFromHome(false);
+                changeView("logger");
+              }}
+              className="flex h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-zinc-800/90 bg-zinc-900/70 p-3 text-zinc-200 shadow-sm transition hover:bg-zinc-900"
+            >
+              <FilePlus2 className="h-6 w-6 text-zinc-300" />
+              <span className="text-xs font-semibold">Anotar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setWalletTab("brasil");
+                changeView("wallet");
+              }}
+              className="flex h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-zinc-800/90 bg-zinc-900/70 p-3 text-zinc-200 shadow-sm transition hover:bg-zinc-900"
+            >
+              <CreditCard className="h-6 w-6 text-zinc-300" />
+              <span className="text-xs font-semibold">Carteira</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setWalletTab("amigos");
+                changeView("wallet");
+              }}
+              className="flex h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-zinc-800/90 bg-zinc-900/70 p-3 text-zinc-200 shadow-sm transition hover:bg-zinc-900"
+            >
+              <Users className="h-6 w-6 text-zinc-300" />
+              <span className="text-xs font-semibold">Amigos</span>
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => {
-              setOpenSplitFromHome(false);
-              changeView("logger");
-            }}
-            className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-zinc-800/90 bg-zinc-900/70 p-3 text-zinc-200 shadow-sm transition hover:bg-zinc-900"
+            onClick={() => changeView("weeks")}
+            className="block w-full rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left shadow-sm transition hover:bg-zinc-900"
           >
-            <FilePlus2 className="h-5 w-5 text-zinc-300" />
-            <span className="text-sm font-semibold">Anotar gasto</span>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-white">Resumo do mês</h2>
+              <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[11px] font-semibold text-zinc-300">
+                {monthLabelNow} · {registeredWeeks}/{calendarFridays} semanas
+              </span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
+                <p className="text-[11px] font-bold tracking-wide text-zinc-400">
+                  Líquido
+                </p>
+                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-teal-300 sm:text-sm">
+                  {formatNzDollar(monthNet)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
+                <p className="text-[11px] font-bold tracking-wide text-zinc-400">
+                  Gastos
+                </p>
+                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-red-400 sm:text-sm">
+                  {formatNzDollar(monthExpenses)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
+                <p className="text-[11px] font-bold tracking-wide text-zinc-400">
+                  Economia
+                </p>
+                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-teal-400 sm:text-sm">
+                  {formatNzDollar(monthSavings)}
+                </p>
+              </div>
+            </div>
           </button>
 
           <button
