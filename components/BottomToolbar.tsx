@@ -38,7 +38,7 @@ export default function BottomToolbar({
         style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px), 12px)" }}
       >
         <nav
-          className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-1 rounded-2xl border border-zinc-800/80 bg-zinc-950/85 px-1.5 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+          className="pointer-events-auto flex w-full max-w-sm items-center justify-between gap-0.5 rounded-2xl border border-zinc-800/80 bg-zinc-950/85 px-1 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-xl"
           aria-label="Navegação principal"
         >
         {NAV_ITEMS.map(({ key, label, Icon }) => {
@@ -49,7 +49,7 @@ export default function BottomToolbar({
               type="button"
               onClick={() => onSelectView(key)}
               aria-current={isActive ? "page" : undefined}
-              className={`relative flex min-h-[46px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-semibold transition focus-visible:ring-2 focus-visible:ring-teal-500/40 ${
+              className={`relative flex min-h-[40px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition focus-visible:ring-2 focus-visible:ring-teal-500/40 ${
                 isActive
                   ? "bg-zinc-900 text-white"
                   : "text-zinc-400 hover:text-zinc-200"
@@ -57,7 +57,7 @@ export default function BottomToolbar({
             >
               <span className="relative inline-flex">
                 <Icon
-                  className={`h-5 w-5 ${
+                  className={`h-[18px] w-[18px] ${
                     isActive ? "text-white" : "text-zinc-400"
                   }`}
                 />
