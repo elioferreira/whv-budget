@@ -461,7 +461,7 @@ export default function WalletManager({
 
             <div className="mt-3 flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-3">
               <span className="text-xs text-zinc-400">Você recebe</span>
-              <span className="text-base font-black tabular-nums text-emerald-500">
+              <span className="text-base font-black tabular-nums text-emerald-400">
                 {formatBrl(simReceiveBrl)}
               </span>
             </div>
@@ -550,7 +550,7 @@ export default function WalletManager({
               </div>
               <div>
                 <p className="text-[11px] text-zinc-400">Rendimento</p>
-                <p className="mt-1 text-xl font-black tabular-nums text-emerald-500">
+                <p className="mt-1 text-xl font-black tabular-nums text-emerald-400">
                   +{formatBrl(yieldBrlTotal)}
                 </p>
               </div>
@@ -638,8 +638,8 @@ export default function WalletManager({
                       <span
                         className={`flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold ${
                           iOwe
-                            ? "bg-red-500/20 text-red-400"
-                            : "bg-emerald-500/20 text-emerald-400"
+                            ? "bg-red-500/20 text-red-300"
+                            : "bg-emerald-500/20 text-emerald-300"
                         }`}
                       >
                         {friend.name.charAt(0).toUpperCase()}
@@ -648,7 +648,7 @@ export default function WalletManager({
                         <p className="text-sm font-bold text-white">{friend.name}</p>
                         <p
                           className={`text-xs font-medium ${
-                            iOwe ? "text-red-500" : "text-emerald-500"
+                            iOwe ? "text-red-400" : "text-emerald-400"
                           }`}
                         >
                           {iOwe ? "Você deve" : "Te deve"}
@@ -658,7 +658,7 @@ export default function WalletManager({
 
                     <p
                       className={`text-lg font-black tabular-nums ${
-                        iOwe ? "text-red-500" : "text-emerald-500"
+                        iOwe ? "text-red-400" : "text-emerald-400"
                       }`}
                     >
                       {formatNzd(netAmount)}

@@ -215,20 +215,20 @@ export default function AdminPanel({
                   </div>
                   <div className="flex justify-between rounded-xl bg-zinc-950/60 px-3 py-2">
                     <span className="text-zinc-400">Líquido acumulado</span>
-                    <span className="font-semibold text-sky-400">{nzd.format(summary.totalNet)}</span>
+                    <span className="font-semibold text-sky-300">{nzd.format(summary.totalNet)}</span>
                   </div>
                   <div className="flex justify-between rounded-xl bg-zinc-950/60 px-3 py-2">
                     <span className="text-zinc-400">Gastos acumulados</span>
-                    <span className="font-semibold text-red-500">{nzd.format(summary.totalExpenses)}</span>
+                    <span className="font-semibold text-red-300">{nzd.format(summary.totalExpenses)}</span>
                   </div>
                   <div className="flex justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2.5">
                     <div>
-                      <p className="text-[11px] font-bold uppercase text-emerald-400">Economia total</p>
-                      <p className="text-[10px] text-emerald-400/80">
+                      <p className="text-[11px] font-bold uppercase text-emerald-300">Economia total</p>
+                      <p className="text-[10px] text-emerald-200/70">
                         {brl.format(summary.totalSavings * fixed.exchange_rate)}
                       </p>
                     </div>
-                    <span className="self-center text-base font-bold text-emerald-500">
+                    <span className="self-center text-base font-bold text-emerald-200">
                       {nzd.format(summary.totalSavings)}
                     </span>
                   </div>
