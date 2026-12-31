@@ -21,8 +21,8 @@ body {
 /* No modo paisagem do celular, menos espaço lateral */
 @media (orientation: landscape) and (max-height: 540px) {
   main {
-    padding-left: 8px !important;
-    padding-right: 8px !important;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
   }
   .fixed.inset-0 {
     padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
