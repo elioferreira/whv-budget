@@ -59,9 +59,9 @@ const CATEGORIES: {
   {
     key: "internet",
     label: "Internet",
-    color: "text-teal-300",
-    activeBg: "bg-teal-500/15",
-    activeBorder: "border-teal-300/50",
+    color: "text-sky-400",
+    activeBg: "bg-sky-500/15",
+    activeBorder: "border-sky-400/50",
     Icon: Wifi,
   },
   {

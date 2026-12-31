@@ -58,10 +58,10 @@ function ChartTooltip({
             <span
               className={`font-semibold tabular-nums ${
                 item.name === "Sal. Líquido" || item.name === "Acumulado"
-                  ? "text-teal-300"
+                  ? "text-sky-300"
                   : item.name === "Total Gastos"
                   ? "text-red-300"
-                  : "text-teal-300"
+                  : "text-emerald-300"
               }`}
             >
               {formatNzd(Number(item.value))}
@@ -122,14 +122,14 @@ export default function ChartsAndSummary({
     <div className="space-y-4 pb-4">
       {/* CABEÇALHO — 3 CARDS PEQUENOS EM LINHA */}
       <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-2xl border border-teal-500/25 bg-teal-950/30 p-2.5">
+        <div className="rounded-2xl border border-sky-500/25 bg-sky-950/30 p-2.5">
           <div className="flex items-center gap-1">
-            <TrendingUp className="h-3.5 w-3.5 text-teal-300" />
-            <p className="text-[11px] font-bold tracking-wide text-teal-300/80">
+            <TrendingUp className="h-3.5 w-3.5 text-sky-300" />
+            <p className="text-[11px] font-bold tracking-wide text-sky-300/80">
               Líquido
             </p>
           </div>
-          <p className="mt-1.5 whitespace-nowrap text-xs font-black tabular-nums text-teal-300 sm:text-sm">
+          <p className="mt-1.5 whitespace-nowrap text-xs font-black tabular-nums text-sky-300 sm:text-sm">
             {formatNzd(totals.totalNet)}
           </p>
         </div>
@@ -146,17 +146,17 @@ export default function ChartsAndSummary({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-teal-500/25 bg-teal-950/30 p-2.5">
+        <div className="rounded-2xl border border-emerald-500/25 bg-emerald-950/30 p-2.5">
           <div className="flex items-center gap-1">
-            <PiggyBank className="h-3.5 w-3.5 text-teal-300" />
-            <p className="text-[11px] font-bold tracking-wide text-teal-300/80">
+            <PiggyBank className="h-3.5 w-3.5 text-emerald-300" />
+            <p className="text-[11px] font-bold tracking-wide text-emerald-300/80">
               Economia
             </p>
           </div>
-          <p className="mt-1.5 whitespace-nowrap text-xs font-black tabular-nums text-teal-300 sm:text-sm">
+          <p className="mt-1.5 whitespace-nowrap text-xs font-black tabular-nums text-emerald-300 sm:text-sm">
             {formatNzd(totals.totalSavings)}
           </p>
-          <p className="whitespace-nowrap text-[10px] text-teal-200/60">
+          <p className="whitespace-nowrap text-[10px] text-emerald-200/60">
             {brl.format(totals.totalSavings * exchangeRate)}
           </p>
         </div>
@@ -230,9 +230,9 @@ export default function ChartsAndSummary({
                   wrapperStyle={{ outline: "none", zIndex: 50 }}
                 />
                 <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
-                <Bar dataKey="Sal. Líquido" fill="#2dd4bf" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Sal. Líquido" fill="#38bdf8" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="Total Gastos" fill="#f87171" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Economias" fill="#e4e4e7" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Economias" fill="#34d399" radius={[4, 4, 0, 0]} />
               </BarChart>
             ) : (
               <AreaChart
@@ -241,8 +241,8 @@ export default function ChartsAndSummary({
               >
                 <defs>
                   <linearGradient id="acumGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#2dd4bf" stopOpacity={0.45} />
-                    <stop offset="95%" stopColor="#2dd4bf" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.45} />
+                    <stop offset="95%" stopColor="#38bdf8" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#27272a" opacity={0.5} />
@@ -269,7 +269,7 @@ export default function ChartsAndSummary({
                 <Area
                   type="monotone"
                   dataKey="Acumulado"
-                  stroke="#2dd4bf"
+                  stroke="#38bdf8"
                   strokeWidth={2.5}
                   fill="url(#acumGrad)"
                 />
@@ -324,7 +324,7 @@ export default function ChartsAndSummary({
                 <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                   <div className="flex justify-between">
                     <span className="text-zinc-400">Líquido</span>
-                    <span className="whitespace-nowrap font-semibold tabular-nums text-teal-300">
+                    <span className="whitespace-nowrap font-semibold tabular-nums text-sky-300">
                       {formatNzd(r.net)}
                     </span>
                   </div>
@@ -338,7 +338,7 @@ export default function ChartsAndSummary({
                     <span className="text-zinc-400">Economia</span>
                     <span
                       className={`whitespace-nowrap font-semibold tabular-nums ${
-                        r.savings < 0 ? "text-red-400" : "text-teal-400"
+                        r.savings < 0 ? "text-red-400" : "text-emerald-400"
                       }`}
                     >
                       {formatNzd(r.savings)}
@@ -406,7 +406,7 @@ export default function ChartsAndSummary({
                     </td>
                     <td
                       className={`px-1.5 py-2 whitespace-nowrap font-bold ${
-                        r.savings < 0 ? "text-red-400" : "text-teal-400"
+                        r.savings < 0 ? "text-red-400" : "text-emerald-400"
                       }`}
                     >
                       {formatNzd(r.savings)}

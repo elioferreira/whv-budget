@@ -224,7 +224,7 @@ export default function WeeksPanel({
               <p className="text-[10px] font-bold tracking-wide text-zinc-400">
                 Holiday
               </p>
-              <p className="mt-0.5 whitespace-nowrap text-[11px] font-bold tabular-nums text-teal-400">
+              <p className="mt-0.5 whitespace-nowrap text-[11px] font-bold tabular-nums text-sky-400">
                 +{formatNzd(weekBase.holidayPay)}
               </p>
             </div>
@@ -242,7 +242,7 @@ export default function WeeksPanel({
             <span className="text-xs font-bold text-white">
               Líquido da semana
             </span>
-            <span className="whitespace-nowrap text-lg font-black tabular-nums text-teal-300">
+            <span className="whitespace-nowrap text-lg font-black tabular-nums text-sky-300">
               {formatNzd(weeklyNet)}
             </span>
           </div>
@@ -341,7 +341,7 @@ export default function WeeksPanel({
       >
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-bold tracking-wide text-teal-300">
+            <p className="text-xs font-bold tracking-wide text-emerald-300">
               ECONOMIZADO NA SEMANA
             </p>
             <p className="mt-0.5 text-[11px] text-zinc-400">
@@ -349,7 +349,7 @@ export default function WeeksPanel({
               {formatNzd(weeklyExpenseSum)}
             </p>
           </div>
-          <p className="whitespace-nowrap text-lg font-black tabular-nums text-teal-300">
+          <p className="whitespace-nowrap text-lg font-black tabular-nums text-emerald-300">
             {formatNzd(weeklySavings)}
           </p>
         </div>
@@ -370,7 +370,7 @@ export default function WeeksPanel({
             <p className="text-[10px] font-bold tracking-wide text-zinc-400">
               Líquido
             </p>
-            <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-teal-300 sm:text-sm">
+            <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-sky-400 sm:text-sm">
               {formatNzd(monthNet)}
             </p>
           </div>
@@ -386,7 +386,7 @@ export default function WeeksPanel({
             <p className="text-[10px] font-bold tracking-wide text-zinc-400">
               Economia
             </p>
-            <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-teal-400 sm:text-sm">
+            <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-emerald-400 sm:text-sm">
               {formatNzd(monthSavings)}
             </p>
           </div>

@@ -838,7 +838,7 @@ export default function BudgetDashboard({
                 <p className="text-[11px] font-bold tracking-wide text-zinc-400">
                   Líquido
                 </p>
-                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-teal-300 sm:text-sm">
+                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-sky-400 sm:text-sm">
                   {formatNzDollar(monthNet)}
                 </p>
               </div>
@@ -854,7 +854,7 @@ export default function BudgetDashboard({
                 <p className="text-[11px] font-bold tracking-wide text-zinc-400">
                   Economia
                 </p>
-                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-teal-400 sm:text-sm">
+                <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-emerald-400 sm:text-sm">
                   {formatNzDollar(monthSavings)}
                 </p>
               </div>
@@ -902,7 +902,7 @@ export default function BudgetDashboard({
               </div>
 
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-3">
-                <p className="text-[11px] font-bold tracking-wide text-teal-400">
+                <p className="text-[11px] font-bold tracking-wide text-emerald-400">
                   A receber
                 </p>
                 <p className="mt-1 whitespace-nowrap text-sm font-black tabular-nums text-white">

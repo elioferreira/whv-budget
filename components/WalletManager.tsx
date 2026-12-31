@@ -388,7 +388,7 @@ export default function WalletManager({
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
             <div className="relative grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
-                <p className="text-[11px] font-bold tracking-wide text-teal-300">
+                <p className="text-[11px] font-bold tracking-wide text-sky-400">
                   Recebido em NZD
                 </p>
                 <p className="mt-1.5 whitespace-nowrap text-lg font-black tabular-nums text-white">
@@ -400,7 +400,7 @@ export default function WalletManager({
               </div>
 
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
-                <p className="text-[11px] font-bold tracking-wide text-teal-400">
+                <p className="text-[11px] font-bold tracking-wide text-emerald-400">
                   Aplicado no Brasil
                 </p>
                 <p className="mt-1.5 whitespace-nowrap text-lg font-black tabular-nums text-white">
@@ -418,7 +418,7 @@ export default function WalletManager({
 
             <p className="mt-3 text-xs text-zinc-400">
               Disponível para converter e aplicar:{" "}
-              <span className="font-bold text-teal-300">{formatNzd(availableNzd)}</span>
+              <span className="font-bold text-sky-400">{formatNzd(availableNzd)}</span>
             </p>
           </section>
 
@@ -461,7 +461,7 @@ export default function WalletManager({
 
             <div className="mt-3 flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-3">
               <span className="text-xs text-zinc-400">Você recebe</span>
-              <span className="text-base font-black tabular-nums text-teal-400">
+              <span className="text-base font-black tabular-nums text-emerald-400">
                 {formatBrl(simReceiveBrl)}
               </span>
             </div>
@@ -550,7 +550,7 @@ export default function WalletManager({
               </div>
               <div>
                 <p className="text-[11px] text-zinc-400">Rendimento</p>
-                <p className="mt-1 text-xl font-black tabular-nums text-teal-400">
+                <p className="mt-1 text-xl font-black tabular-nums text-emerald-400">
                   +{formatBrl(yieldBrlTotal)}
                 </p>
               </div>
@@ -602,7 +602,7 @@ export default function WalletManager({
               </div>
 
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
-                <p className="text-[11px] font-bold tracking-wide text-teal-400">
+                <p className="text-[11px] font-bold tracking-wide text-emerald-400">
                   A receber
                 </p>
                 <p className="mt-1 text-lg font-black tabular-nums text-white">
@@ -639,7 +639,7 @@ export default function WalletManager({
                         className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold ${
                           iOwe
                             ? "bg-red-500/20 text-red-300"
-                            : "bg-teal-500/20 text-teal-300"
+                            : "bg-emerald-500/20 text-emerald-300"
                         }`}
                       >
                         {friend.name.charAt(0).toUpperCase()}
@@ -648,7 +648,7 @@ export default function WalletManager({
                         <p className="text-sm font-bold text-white">{friend.name}</p>
                         <p
                           className={`text-xs font-medium ${
-                            iOwe ? "text-red-400" : "text-teal-400"
+                            iOwe ? "text-red-400" : "text-emerald-400"
                           }`}
                         >
                           {iOwe ? "Você deve" : "Te deve"}
@@ -658,7 +658,7 @@ export default function WalletManager({
 
                     <p
                       className={`text-lg font-black tabular-nums ${
-                        iOwe ? "text-red-400" : "text-teal-400"
+                        iOwe ? "text-red-400" : "text-emerald-400"
                       }`}
                     >
                       {formatNzd(netAmount)}
