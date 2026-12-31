@@ -18,11 +18,15 @@ body {
   padding-right: env(safe-area-inset-right, 0px);
 }
 
-/* No modo paisagem do celular, um pouco mais de folga nas laterais */
+/* No modo paisagem do celular, menos espaço lateral */
 @media (orientation: landscape) and (max-height: 540px) {
-  body {
-    padding-left: calc(env(safe-area-inset-left, 0px) + 12px);
-    padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
+  main {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+  .fixed.inset-0 {
+    padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.5rem, env(safe-area-inset-right, 0px));
   }
 }
 
