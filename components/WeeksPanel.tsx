@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Fuel, Tent, ShoppingCart, Wifi, Sparkles, Package } from "lucide-react";
+import { Check, Fuel, Tent, ShoppingCart, Wifi, Sparkles, Package, ArrowDownToLine } from "lucide-react";
 import { formatMonthLabel, MONTHS } from "@/lib/calc";
 import NumberInput from "@/components/NumberInput";
 
@@ -242,7 +242,7 @@ export default function WeeksPanel({
             <span className="text-xs font-bold text-white">
               Líquido da semana
             </span>
-            <span className="whitespace-nowrap text-lg font-black tabular-nums text-sky-300">
+            <span className="whitespace-nowrap text-lg font-black tabular-nums text-sky-400">
               {formatNzd(weeklyNet)}
             </span>
           </div>
@@ -271,8 +271,9 @@ export default function WeeksPanel({
             <button
               type="button"
               onClick={onBringPending}
-              className="shrink-0 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-[11px] font-bold text-amber-200 transition hover:bg-amber-500/25"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-teal-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-[0_2px_12px_rgba(20,184,166,0.35)] transition hover:bg-teal-400 active:scale-95"
             >
+              <ArrowDownToLine className="h-3.5 w-3.5" />
               Trazer gastos anotados ({pendingQuickCount})
             </button>
           )}
@@ -287,7 +288,7 @@ export default function WeeksPanel({
                 className="flex items-center justify-between gap-3 rounded-2xl border border-red-500/15 bg-[#0a0a0c] px-3.5 py-3"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-2.5 text-zinc-200">
-                  <Icon className="h-4 w-4 shrink-0 text-red-300/70" />
+                  <Icon className="h-4 w-4 shrink-0 text-red-400/80" />
                   <span className="truncate text-[12.5px] font-medium">
                     {f.label}
                   </span>
@@ -314,10 +315,10 @@ export default function WeeksPanel({
             border: "1px solid rgba(248, 113, 113, 0.35)",
           }}
         >
-          <span className="text-xs font-bold text-red-200">
+          <span className="text-xs font-bold text-red-400">
             Total de gastos da semana
           </span>
-          <span className="whitespace-nowrap text-base font-black tabular-nums text-red-200">
+          <span className="whitespace-nowrap text-base font-black tabular-nums text-red-500">
             {formatNzd(weeklyExpenseSum)}
           </span>
         </div>
@@ -334,7 +335,7 @@ export default function WeeksPanel({
       >
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-bold tracking-wide text-emerald-300">
+            <p className="text-xs font-bold tracking-wide text-emerald-400">
               ECONOMIZADO NA SEMANA
             </p>
             <p className="mt-0.5 text-[11px] text-zinc-400">
@@ -342,7 +343,7 @@ export default function WeeksPanel({
               {formatNzd(weeklyExpenseSum)}
             </p>
           </div>
-          <p className="whitespace-nowrap text-lg font-black tabular-nums text-emerald-300">
+          <p className="whitespace-nowrap text-lg font-black tabular-nums text-emerald-500">
             {formatNzd(weeklySavings)}
           </p>
         </div>
@@ -371,7 +372,7 @@ export default function WeeksPanel({
             <p className="text-[10px] font-bold tracking-wide text-zinc-400">
               Gastos
             </p>
-            <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-red-400 sm:text-sm">
+            <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-red-500 sm:text-sm">
               {formatNzd(monthExpenses)}
             </p>
           </div>
@@ -379,7 +380,7 @@ export default function WeeksPanel({
             <p className="text-[10px] font-bold tracking-wide text-zinc-400">
               Economia
             </p>
-            <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-emerald-400 sm:text-sm">
+            <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-emerald-500 sm:text-sm">
               {formatNzd(monthSavings)}
             </p>
           </div>

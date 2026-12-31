@@ -49,17 +49,19 @@ export default function BottomToolbar({
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
-              <Icon
-                className={`h-5 w-5 ${
-                  isActive ? "text-white" : "text-zinc-400"
-                }`}
-              />
+              <span className="relative inline-flex">
+                <Icon
+                  className={`h-5 w-5 ${
+                    isActive ? "text-white" : "text-zinc-400"
+                  }`}
+                />
+                {key === "logger" && pendingCount > 0 && (
+                  <span className="whv-nav-badge absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-teal-400 px-1 text-[10px] font-extrabold leading-none text-zinc-950 shadow-[0_0_0_2px_#18181b,0_2px_6px_rgba(20,184,166,0.45)]">
+                    {pendingCount}
+                  </span>
+                )}
+              </span>
               <span className="truncate leading-none">{label}</span>
-              {key === "logger" && pendingCount > 0 && (
-                <span className="absolute right-1.5 top-1 inline-flex min-w-[15px] items-center justify-center rounded-full bg-teal-300 px-1 text-[11px] font-bold text-zinc-950">
-                  {pendingCount}
-                </span>
-              )}
             </button>
           );
         })}

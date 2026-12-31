@@ -116,14 +116,14 @@ html.light body {
   color: #18181b;
 }
 
-/* Fundos */
+/* Fundos: campos internos ficam cinza-claro e cartoes ficam brancos */
 html.light [class~="bg-zinc-950"],
 html.light [class~="bg-zinc-950/50"],
 html.light [class~="bg-zinc-950/60"],
 html.light [class~="bg-zinc-950/70"],
 html.light [class~="bg-zinc-950/80"],
 html.light [class~="bg-[#0a0a0c]"] {
-  background-color: #ffffff !important;
+  background-color: #f4f4f5 !important;
 }
 
 html.light [class~="bg-zinc-900"],
@@ -134,7 +134,7 @@ html.light [class~="bg-zinc-900/80"],
 html.light [class~="bg-zinc-900/85"],
 html.light [class~="bg-zinc-900/90"],
 html.light [class~="bg-zinc-900/95"] {
-  background-color: #f4f4f5 !important;
+  background-color: #ffffff !important;
 }
 
 html.light [class~="bg-zinc-800"],
@@ -168,7 +168,7 @@ html.light [class~="bg-emerald-950/30"] {
 html.light [class~="hover:bg-zinc-900"]:hover,
 html.light [class~="hover:bg-zinc-800"]:hover,
 html.light [class~="hover:bg-zinc-800/50"]:hover {
-  background-color: #e4e4e7 !important;
+  background-color: #f4f4f5 !important;
 }
 
 html.light [class~="hover:bg-zinc-700"]:hover {
@@ -221,7 +221,7 @@ html.light [class~="text-zinc-500"] {
 }
 
 html.light [class~="text-zinc-600"] {
-  color: #a1a1aa !important;
+  color: #71717a !important;
 }
 
 html.light [class~="placeholder:text-zinc-400"]::placeholder,
@@ -231,6 +231,33 @@ html.light [class~="placeholder:text-zinc-500"]::placeholder {
 
 html.light [class~="placeholder:text-zinc-600"]::placeholder {
   color: #a1a1aa !important;
+}
+
+/* Texto branco em botoes coloridos continua branco no modo claro */
+html.light [class~="bg-teal-400"],
+html.light [class~="bg-teal-500"],
+html.light [class~="bg-teal-600"],
+html.light [class~="bg-sky-500"],
+html.light [class~="bg-emerald-400"],
+html.light [class~="bg-emerald-500"],
+html.light [class~="bg-emerald-600"],
+html.light [class~="bg-red-500"],
+html.light [class~="bg-red-600"],
+html.light [class~="bg-amber-500"] {
+  color: #ffffff !important;
+}
+
+html.light [class~="bg-teal-400"] *,
+html.light [class~="bg-teal-500"] *,
+html.light [class~="bg-teal-600"] *,
+html.light [class~="bg-sky-500"] *,
+html.light [class~="bg-emerald-400"] *,
+html.light [class~="bg-emerald-500"] *,
+html.light [class~="bg-emerald-600"] *,
+html.light [class~="bg-red-500"] *,
+html.light [class~="bg-red-600"] *,
+html.light [class~="bg-amber-500"] * {
+  color: #ffffff !important;
 }
 
 /* Cores por significado */
@@ -244,8 +271,9 @@ html.light [class~="hover:text-teal-300"]:hover {
 
 html.light [class~="text-sky-300"],
 html.light [class~="text-sky-300/80"],
-html.light [class~="text-sky-400"] {
-  color: #0369a1 !important;
+html.light [class~="text-sky-400"],
+html.light [class~="text-sky-400/90"] {
+  color: #0284c7 !important;
 }
 
 html.light [class~="text-emerald-200"],
@@ -253,8 +281,11 @@ html.light [class~="text-emerald-200/60"],
 html.light [class~="text-emerald-200/70"],
 html.light [class~="text-emerald-300"],
 html.light [class~="text-emerald-300/80"],
-html.light [class~="text-emerald-400"] {
-  color: #047857 !important;
+html.light [class~="text-emerald-400"],
+html.light [class~="text-emerald-400/80"],
+html.light [class~="text-emerald-400/90"],
+html.light [class~="text-emerald-500"] {
+  color: #059669 !important;
 }
 
 html.light [class~="text-red-200"],
@@ -262,23 +293,25 @@ html.light [class~="text-red-300"],
 html.light [class~="text-red-300/70"],
 html.light [class~="text-red-300/80"],
 html.light [class~="text-red-400"],
+html.light [class~="text-red-400/80"],
+html.light [class~="text-red-400/90"],
 html.light [class~="text-red-500"],
 html.light [class~="hover:text-red-400"]:hover {
-  color: #b91c1c !important;
+  color: #dc2626 !important;
 }
 
 html.light [class~="text-amber-200"],
 html.light [class~="text-amber-300"],
 html.light [class~="text-amber-400"] {
-  color: #b45309 !important;
+  color: #d97706 !important;
 }
 
 html.light [class~="text-orange-400"] {
-  color: #c2410c !important;
+  color: #ea580c !important;
 }
 
 html.light [class~="text-violet-400"] {
-  color: #6d28d9 !important;
+  color: #7c3aed !important;
 }
 
 /* Logo */
@@ -348,6 +381,11 @@ html.light .whv-week-savings {
   background: linear-gradient(135deg, #d1fae5 0%, #ffffff 60%) !important;
   border-color: #a7f3d0 !important;
   box-shadow: none !important;
+}
+
+/* Selo de pendentes na barra inferior */
+html.light .whv-nav-badge {
+  box-shadow: 0 0 0 2px #ffffff, 0 2px 6px rgba(20, 184, 166, 0.35) !important;
 }
 
 /* Graficos */
