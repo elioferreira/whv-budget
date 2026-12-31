@@ -125,7 +125,7 @@ export default function ChartsAndSummary({
         <div className="rounded-2xl border border-sky-500/25 bg-sky-950/30 p-2.5">
           <div className="flex items-center gap-1">
             <TrendingUp className="h-3.5 w-3.5 text-sky-400" />
-            <p className="text-[11px] font-bold tracking-wide text-sky-400/90">
+            <p className="text-[9px] font-bold uppercase tracking-wider text-sky-400/90">
               Líquido
             </p>
           </div>
@@ -137,7 +137,7 @@ export default function ChartsAndSummary({
         <div className="rounded-2xl border border-red-500/25 bg-red-950/30 p-2.5">
           <div className="flex items-center gap-1">
             <TrendingDown className="h-3.5 w-3.5 text-red-400" />
-            <p className="text-[11px] font-bold tracking-wide text-red-400/90">
+            <p className="text-[9px] font-bold uppercase tracking-wider text-red-400/90">
               Gastos
             </p>
           </div>
@@ -149,14 +149,14 @@ export default function ChartsAndSummary({
         <div className="rounded-2xl border border-emerald-500/25 bg-emerald-950/30 p-2.5">
           <div className="flex items-center gap-1">
             <PiggyBank className="h-3.5 w-3.5 text-emerald-400" />
-            <p className="text-[11px] font-bold tracking-wide text-emerald-400/90">
+            <p className="text-[9px] font-bold uppercase tracking-wider text-emerald-400/90">
               Economia
             </p>
           </div>
           <p className="mt-1.5 whitespace-nowrap text-xs font-black tabular-nums text-emerald-500 sm:text-sm">
             {formatNzd(totals.totalSavings)}
           </p>
-          <p className="whitespace-nowrap text-[10px] font-semibold text-emerald-400/80">
+          <p className="whitespace-nowrap text-[8.5px] text-emerald-400/80">
             {brl.format(totals.totalSavings * exchangeRate)}
           </p>
         </div>
@@ -298,7 +298,7 @@ export default function ChartsAndSummary({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-bold text-zinc-100">{r.label}</span>
-                    <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[11px] font-semibold text-zinc-300">
+                    <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
                       {r.weeks} sem.
                     </span>
                   </div>
@@ -354,7 +354,7 @@ export default function ChartsAndSummary({
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-[11px] xl:text-xs">
             <thead>
-              <tr className="border-b border-zinc-700 bg-zinc-800/80 text-[11px] uppercase text-zinc-300">
+              <tr className="border-b border-zinc-700 bg-zinc-800/80 text-[10px] uppercase text-zinc-300">
                 <th className="px-1.5 py-2">Mês</th>
                 <th className="px-1.5 py-2">Sem.</th>
                 <th className="px-1.5 py-2">Bruto</th>

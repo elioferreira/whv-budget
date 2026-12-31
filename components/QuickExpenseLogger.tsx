@@ -496,7 +496,7 @@ export default function QuickExpenseLogger({
       <section className="rounded-2xl border border-teal-500/30 bg-gradient-to-b from-teal-950/40 to-zinc-900/90 p-4 shadow-sm">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-xs font-bold tracking-wide text-teal-400">
+            <p className="text-xs font-bold uppercase tracking-wider text-teal-400">
               Anotar Gastos
             </p>
             <p className="mt-1 text-xs text-zinc-300">
@@ -535,7 +535,7 @@ export default function QuickExpenseLogger({
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold">{cat.label}</p>
                   {exceeded && (
-                    <span className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] font-semibold text-amber-400">
+                    <span className="mt-0.5 inline-flex items-center gap-0.5 text-[9px] font-semibold text-amber-400">
                       <AlertTriangle className="h-2.5 w-2.5" />
                       acima da última semana
                     </span>
@@ -623,7 +623,7 @@ export default function QuickExpenseLogger({
                 )}
 
                 <div>
-                  <label className="mb-1.5 block text-[11px] font-semibold tracking-wide text-zinc-400">
+                  <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
                     Quem pagou?
                   </label>
                   <div className="flex flex-wrap gap-1.5">
@@ -648,7 +648,7 @@ export default function QuickExpenseLogger({
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-[11px] font-semibold tracking-wide text-zinc-400">
+                  <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
                     Quem participou? ({participants.length}x)
                   </label>
                   <div className="flex flex-wrap gap-1.5">
@@ -720,7 +720,7 @@ export default function QuickExpenseLogger({
       {/* LISTA */}
       <section className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 p-4 shadow-sm">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-xs font-bold tracking-wide text-zinc-400">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
             Anotados nesta semana ({items.length})
           </h3>
           {items.length > 0 && (
@@ -779,7 +779,7 @@ export default function QuickExpenseLogger({
                         {formatNzd(it.amount)}
                       </p>
                       {it.split_with.length > 0 && (
-                        <p className="text-[11px] text-teal-300">
+                        <p className="text-[10px] text-teal-300">
                           sua parte: {formatNzd(myPart)}
                         </p>
                       )}

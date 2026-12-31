@@ -131,7 +131,7 @@ export default function WeeksPanel({
                 </option>
               ))}
             </select>
-            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-zinc-400">
+            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-zinc-400">
               ⌄
             </span>
           </div>
@@ -141,7 +141,7 @@ export default function WeeksPanel({
 
         <div className="space-y-2.5">
           <div>
-            <h2 className="text-xs font-bold tracking-wide text-zinc-300">
+            <h2 className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-zinc-300">
               GANHOS DA SEMANA
             </h2>
             <p className="mt-0.5 text-[11px] text-zinc-400">
@@ -213,7 +213,7 @@ export default function WeeksPanel({
         <div className="rounded-2xl border border-teal-500/20 bg-zinc-950/80 p-3.5 space-y-2.5">
           <div className="grid grid-cols-3 gap-1.5 text-center">
             <div>
-              <p className="text-[10px] font-bold tracking-wide text-zinc-400">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
                 Bruto
               </p>
               <p className="mt-0.5 whitespace-nowrap text-[11px] font-bold tabular-nums text-zinc-200">
@@ -221,7 +221,7 @@ export default function WeeksPanel({
               </p>
             </div>
             <div>
-              <p className="text-[10px] font-bold tracking-wide text-zinc-400">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
                 Holiday
               </p>
               <p className="mt-0.5 whitespace-nowrap text-[11px] font-bold tabular-nums text-sky-400">
@@ -229,7 +229,7 @@ export default function WeeksPanel({
               </p>
             </div>
             <div>
-              <p className="text-[10px] font-bold tracking-wide text-zinc-400">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
                 Imposto
               </p>
               <p className="mt-0.5 whitespace-nowrap text-[11px] font-bold tabular-nums text-red-400">
@@ -260,7 +260,7 @@ export default function WeeksPanel({
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 className="text-xs font-bold tracking-wide text-zinc-300">
+            <h2 className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-zinc-300">
               GASTOS DA SEMANA
             </h2>
             <p className="mt-0.5 text-[11px] text-zinc-400">
@@ -271,7 +271,7 @@ export default function WeeksPanel({
             <button
               type="button"
               onClick={onBringPending}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-orange-400"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-1.5 text-[10px] font-bold leading-none text-white transition hover:bg-orange-400"
             >
               <ArrowDownToLine className="h-3.5 w-3.5" />
               Trazer gastos anotados ({pendingQuickCount})
@@ -335,10 +335,10 @@ export default function WeeksPanel({
       >
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-bold tracking-wide text-emerald-400">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-emerald-400">
               ECONOMIZADO NA SEMANA
             </p>
-            <p className="mt-0.5 text-[11px] text-zinc-400">
+            <p className="mt-0.5 text-[10px] text-zinc-400">
               Líquido {formatNzd(weeklyNet)} − Gastos{" "}
               {formatNzd(weeklyExpenseSum)}
             </p>
@@ -351,7 +351,7 @@ export default function WeeksPanel({
 
       <section className="rounded-3xl border border-zinc-800/90 bg-zinc-900/60 p-4 space-y-3 shadow-sm">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-bold tracking-wide text-zinc-300">
+          <h2 className="text-xs font-extrabold uppercase tracking-[0.1em] text-zinc-300">
             RESUMO DO MÊS · {monthLabelNow}
           </h2>
           <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-0.5 text-[11px] font-bold text-white">
@@ -361,7 +361,7 @@ export default function WeeksPanel({
 
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
-            <p className="text-[10px] font-bold tracking-wide text-zinc-400">
+            <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
               Líquido
             </p>
             <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-sky-400 sm:text-sm">
@@ -369,7 +369,7 @@ export default function WeeksPanel({
             </p>
           </div>
           <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
-            <p className="text-[10px] font-bold tracking-wide text-zinc-400">
+            <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
               Gastos
             </p>
             <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-red-500 sm:text-sm">
@@ -377,7 +377,7 @@ export default function WeeksPanel({
             </p>
           </div>
           <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
-            <p className="text-[10px] font-bold tracking-wide text-zinc-400">
+            <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
               Economia
             </p>
             <p className="mt-1 whitespace-nowrap text-xs font-bold tabular-nums text-emerald-500 sm:text-sm">
