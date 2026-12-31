@@ -38,7 +38,7 @@ export default function BottomToolbar({
         style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px), 12px)" }}
       >
         <nav
-          className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-1 rounded-[28px] border border-zinc-700/70 bg-zinc-900/85 px-2 py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl"
+          className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-1 rounded-[30px] border border-zinc-700/70 bg-zinc-900/85 px-2.5 py-2 shadow-[0_12px_36px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl"
           aria-label="Navegação principal"
         >
           {NAV_ITEMS.map(({ key, label, Icon }) => {
@@ -48,14 +48,14 @@ export default function BottomToolbar({
                 key={key}
                 type="button"
                 onClick={() => onSelectView(key)}
-                className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-[10px] font-semibold transition ${
+                className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2.5 text-[11px] font-semibold transition ${
                   isActive
                     ? "bg-zinc-700/80 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 <Icon
-                  className={`h-[19px] w-[19px] ${
+                  className={`h-[21px] w-[21px] ${
                     isActive ? "text-white" : "text-zinc-400"
                   }`}
                 />
