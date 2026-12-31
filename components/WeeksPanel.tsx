@@ -271,10 +271,12 @@ export default function WeeksPanel({
             <button
               type="button"
               onClick={onBringPending}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-1.5 text-[10px] font-bold text-white transition hover:bg-orange-400"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-900/80 px-2.5 py-1.5 text-[10px] font-bold text-orange-300 transition hover:border-orange-400/50 hover:bg-orange-500/10"
             >
-              <ArrowDownToLine className="h-3.5 w-3.5" />
-              Trazer gastos anotados ({pendingQuickCount})
+              <ArrowDownToLine className="h-3.5 w-3.5 text-orange-400" />
+              {pendingQuickCount === 1
+                ? "Trazer 1 gasto anotado"
+                : `Trazer ${pendingQuickCount} gastos anotados`}
             </button>
           )}
         </div>
