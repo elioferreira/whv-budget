@@ -8,7 +8,7 @@ const numberBR = new Intl.NumberFormat("pt-BR", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-const formatNzd = (v: number) => `NZ$ ${numberBR.format(Number(v) || 0)}`;
+const formatNzd = (v: number) => `$ ${numberBR.format(Number(v) || 0)}`;
 
 export type ExpenseKey =
   | "fuel"
@@ -63,7 +63,7 @@ type Props = {
   weeklyExpenseSum: number;
   weeklySavings: number;
   pendingQuickCount: number;
-  onOpenLogger: () => void;
+  onBringPending: () => void;
   draft: ExpenseDraft;
   updateDraft: (field: ExpenseKey, value: number) => void;
   registerWeek: () => void;
@@ -89,7 +89,7 @@ export default function WeeksPanel({
   weeklyExpenseSum,
   weeklySavings,
   pendingQuickCount,
-  onOpenLogger,
+  onBringPending,
   draft,
   updateDraft,
   registerWeek,
@@ -101,7 +101,7 @@ export default function WeeksPanel({
   return (
     <div className="space-y-4">
       <section
-        className="rounded-3xl p-4 space-y-3.5"
+        className="whv-week-earnings rounded-3xl p-4 space-y-3.5"
         style={{
           background:
             "linear-gradient(180deg, rgba(13, 102, 95, 0.28) 0%, rgba(9, 9, 11, 0.96) 45%, #09090b 100%)",
@@ -160,7 +160,7 @@ export default function WeeksPanel({
                 mode="currency"
                 className="w-20 bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none"
               />
-              <span className="text-[11px] font-medium text-zinc-400">NZ$</span>
+              <span className="text-[11px] font-medium text-zinc-400">$</span>
             </div>
           </div>
 
@@ -250,7 +250,7 @@ export default function WeeksPanel({
       </section>
 
       <section
-        className="rounded-3xl p-4 space-y-3"
+        className="whv-week-expenses rounded-3xl p-4 space-y-3"
         style={{
           background:
             "linear-gradient(180deg, rgba(127, 29, 29, 0.24) 0%, rgba(20, 10, 10, 0.96) 45%, #09090b 100%)",
@@ -258,32 +258,25 @@ export default function WeeksPanel({
           boxShadow: "0 0 28px rgba(239, 68, 68, 0.08)",
         }}
       >
-        <div>
-          <h2 className="text-xs font-bold tracking-wide text-zinc-300">
-            GASTOS DA SEMANA
-          </h2>
-          <p className="mt-0.5 text-[11px] text-zinc-400">
-            Preencha aqui ou use os gastos anotados no Anotar
-          </p>
-        </div>
-
-        {pendingQuickCount > 0 && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
-            <span>
-              {pendingQuickCount}{" "}
-              {pendingQuickCount === 1
-                ? "gasto anotado aguardando envio"
-                : "gastos anotados aguardando envio"}
-            </span>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="text-xs font-bold tracking-wide text-zinc-300">
+              GASTOS DA SEMANA
+            </h2>
+            <p className="mt-0.5 text-[11px] text-zinc-400">
+              Preencha aqui ou traga os gastos anotados
+            </p>
+          </div>
+          {pendingQuickCount > 0 && (
             <button
               type="button"
-              onClick={onOpenLogger}
-              className="shrink-0 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-500/25"
+              onClick={onBringPending}
+              className="shrink-0 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-[11px] font-bold text-amber-200 transition hover:bg-amber-500/25"
             >
-              Abrir Anotar
+              Trazer gastos anotados ({pendingQuickCount})
             </button>
-          </div>
-        )}
+          )}
+        </div>
 
         <div className="space-y-2">
           {EXPENSE_FIELDS.map((f) => {
@@ -307,7 +300,7 @@ export default function WeeksPanel({
                     disabled={isMonthComplete}
                     className="w-20 bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                   />
-                  <span className="text-[11px] font-medium text-zinc-400">NZ$</span>
+                  <span className="text-[11px] font-medium text-zinc-400">$</span>
                 </div>
               </div>
             );
@@ -331,7 +324,7 @@ export default function WeeksPanel({
       </section>
 
       <section
-        className="rounded-3xl p-4"
+        className="whv-week-savings rounded-3xl p-4"
         style={{
           background:
             "linear-gradient(135deg, rgba(13, 148, 136, 0.10) 0%, rgba(9, 9, 11, 0.96) 55%, #09090b 100%)",

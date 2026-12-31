@@ -104,3 +104,261 @@ body {
     height: 0 !important;
   }
 }
+/* ===== Modo claro ===== */
+html.light {
+  background-color: #f4f4f5 !important;
+  color: #18181b;
+  color-scheme: light;
+}
+
+html.light body {
+  background-color: #f4f4f5 !important;
+  color: #18181b;
+}
+
+/* Fundos */
+html.light [class~="bg-zinc-950"],
+html.light [class~="bg-zinc-950/50"],
+html.light [class~="bg-zinc-950/60"],
+html.light [class~="bg-zinc-950/70"],
+html.light [class~="bg-zinc-950/80"],
+html.light [class~="bg-[#0a0a0c]"] {
+  background-color: #ffffff !important;
+}
+
+html.light [class~="bg-zinc-900"],
+html.light [class~="bg-zinc-900/40"],
+html.light [class~="bg-zinc-900/60"],
+html.light [class~="bg-zinc-900/70"],
+html.light [class~="bg-zinc-900/80"],
+html.light [class~="bg-zinc-900/85"],
+html.light [class~="bg-zinc-900/90"],
+html.light [class~="bg-zinc-900/95"] {
+  background-color: #f4f4f5 !important;
+}
+
+html.light [class~="bg-zinc-800"],
+html.light [class~="bg-zinc-800/80"] {
+  background-color: #e4e4e7 !important;
+}
+
+html.light [class~="bg-zinc-700"],
+html.light [class~="bg-zinc-700/80"],
+html.light [class~="bg-zinc-300"] {
+  background-color: #d4d4d8 !important;
+}
+
+html.light [class~="bg-teal-950/40"],
+html.light [class~="bg-teal-950/60"] {
+  background-color: #ccfbf1 !important;
+}
+
+html.light [class~="bg-sky-950/30"] {
+  background-color: #e0f2fe !important;
+}
+
+html.light [class~="bg-red-950/30"] {
+  background-color: #fee2e2 !important;
+}
+
+html.light [class~="bg-emerald-950/30"] {
+  background-color: #d1fae5 !important;
+}
+
+html.light [class~="hover:bg-zinc-900"]:hover,
+html.light [class~="hover:bg-zinc-800"]:hover,
+html.light [class~="hover:bg-zinc-800/50"]:hover {
+  background-color: #e4e4e7 !important;
+}
+
+html.light [class~="hover:bg-zinc-700"]:hover {
+  background-color: #d4d4d8 !important;
+}
+
+html.light [class~="hover:bg-teal-900/60"]:hover {
+  background-color: #99f6e4 !important;
+}
+
+/* Bordas */
+html.light [class~="border-zinc-900"],
+html.light [class~="border-zinc-800"],
+html.light [class~="border-zinc-800/80"],
+html.light [class~="border-zinc-800/90"] {
+  border-color: #e4e4e7 !important;
+}
+
+html.light [class~="border-zinc-700"],
+html.light [class~="border-zinc-700/50"],
+html.light [class~="border-zinc-700/70"],
+html.light [class~="border-zinc-700/80"] {
+  border-color: #d4d4d8 !important;
+}
+
+/* Textos neutros */
+html.light [class~="text-white"],
+html.light [class~="text-zinc-50"],
+html.light [class~="text-zinc-100"],
+html.light [class~="hover:text-white"]:hover {
+  color: #18181b !important;
+}
+
+html.light [class~="text-zinc-200"],
+html.light [class~="hover:text-zinc-100"]:hover,
+html.light [class~="hover:text-zinc-200"]:hover {
+  color: #27272a !important;
+}
+
+html.light [class~="text-zinc-300"] {
+  color: #3f3f46 !important;
+}
+
+html.light [class~="text-zinc-400"] {
+  color: #52525b !important;
+}
+
+html.light [class~="text-zinc-500"] {
+  color: #71717a !important;
+}
+
+html.light [class~="text-zinc-600"] {
+  color: #a1a1aa !important;
+}
+
+html.light [class~="placeholder:text-zinc-400"]::placeholder,
+html.light [class~="placeholder:text-zinc-500"]::placeholder {
+  color: #71717a !important;
+}
+
+html.light [class~="placeholder:text-zinc-600"]::placeholder {
+  color: #a1a1aa !important;
+}
+
+/* Cores por significado */
+html.light [class~="text-teal-100"],
+html.light [class~="text-teal-200"],
+html.light [class~="text-teal-300"],
+html.light [class~="text-teal-400"],
+html.light [class~="hover:text-teal-300"]:hover {
+  color: #0f766e !important;
+}
+
+html.light [class~="text-sky-300"],
+html.light [class~="text-sky-300/80"],
+html.light [class~="text-sky-400"] {
+  color: #0369a1 !important;
+}
+
+html.light [class~="text-emerald-200"],
+html.light [class~="text-emerald-200/60"],
+html.light [class~="text-emerald-200/70"],
+html.light [class~="text-emerald-300"],
+html.light [class~="text-emerald-300/80"],
+html.light [class~="text-emerald-400"] {
+  color: #047857 !important;
+}
+
+html.light [class~="text-red-200"],
+html.light [class~="text-red-300"],
+html.light [class~="text-red-300/70"],
+html.light [class~="text-red-300/80"],
+html.light [class~="text-red-400"],
+html.light [class~="text-red-500"],
+html.light [class~="hover:text-red-400"]:hover {
+  color: #b91c1c !important;
+}
+
+html.light [class~="text-amber-200"],
+html.light [class~="text-amber-300"],
+html.light [class~="text-amber-400"] {
+  color: #b45309 !important;
+}
+
+html.light [class~="text-orange-400"] {
+  color: #c2410c !important;
+}
+
+html.light [class~="text-violet-400"] {
+  color: #6d28d9 !important;
+}
+
+/* Logo */
+html.light [class~="from-zinc-50"][class~="via-zinc-300"][class~="to-zinc-500"] {
+  background-image: linear-gradient(to bottom, #18181b, #52525b) !important;
+}
+
+html.light [class~="from-zinc-200"][class~="via-zinc-400"][class~="to-zinc-600"] {
+  background-image: linear-gradient(to bottom, #3f3f46, #71717a) !important;
+}
+
+html.light [class~="from-zinc-300"][class~="to-zinc-500"] {
+  background-image: linear-gradient(to bottom, #52525b, #71717a) !important;
+}
+
+/* Toast fica escuro nos dois temas */
+html.light .whv-toast {
+  background-color: #18181b !important;
+  border-color: #3f3f46 !important;
+}
+
+html.light .whv-toast [class~="text-red-200"] {
+  color: #fecaca !important;
+}
+
+/* Card de anotar */
+html.light [class~="from-teal-950/40"][class~="to-zinc-900/90"] {
+  background-image: linear-gradient(to bottom, #ccfbf1, #ffffff) !important;
+}
+
+/* Hero continua escuro nos dois temas */
+html.light .whv-luxury-card [class~="text-white"],
+html.light .whv-luxury-card [class~="text-zinc-200"] {
+  color: #fafafa !important;
+}
+
+html.light .whv-luxury-card [class~="text-zinc-300"] {
+  color: #d4d4d8 !important;
+}
+
+html.light .whv-luxury-card [class~="text-zinc-400"] {
+  color: #a1a1aa !important;
+}
+
+html.light .whv-luxury-card [class~="bg-zinc-800/80"] {
+  background-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+html.light .whv-luxury-card [class~="hover:text-white"]:hover {
+  color: #ffffff !important;
+}
+
+/* Cards com gradiente inline de Semanas */
+html.light .whv-week-earnings {
+  background: linear-gradient(180deg, #ccfbf1 0%, #ffffff 60%) !important;
+  border-color: #99f6e4 !important;
+  box-shadow: none !important;
+}
+
+html.light .whv-week-expenses {
+  background: linear-gradient(180deg, #fee2e2 0%, #ffffff 60%) !important;
+  border-color: #fecaca !important;
+  box-shadow: none !important;
+}
+
+html.light .whv-week-savings {
+  background: linear-gradient(135deg, #d1fae5 0%, #ffffff 60%) !important;
+  border-color: #a7f3d0 !important;
+  box-shadow: none !important;
+}
+
+/* Graficos */
+html.light .recharts-cartesian-grid line {
+  stroke: #e4e4e7 !important;
+}
+
+html.light .recharts-cartesian-axis-line {
+  stroke: #d4d4d8 !important;
+}
+
+html.light .recharts-cartesian-axis-tick-value {
+  fill: #52525b !important;
+}

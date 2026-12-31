@@ -54,7 +54,7 @@ export default function RootLayout({
       <body className={`${geistSans.className} bg-zinc-950 antialiased`}>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{document.documentElement.classList.add("dark");document.documentElement.classList.remove("light");if(window.navigator.standalone){document.documentElement.classList.add("ios-standalone");}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem("whv:theme");if(t==="light"){document.documentElement.classList.remove("dark");document.documentElement.classList.add("light");}else{document.documentElement.classList.add("dark");document.documentElement.classList.remove("light");}if(window.navigator.standalone){document.documentElement.classList.add("ios-standalone");}}catch(e){}})();`,
           }}
         />
         {children}

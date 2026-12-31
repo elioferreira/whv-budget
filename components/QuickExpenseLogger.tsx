@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Trash2,
   Pencil,
@@ -103,6 +103,7 @@ type Props = {
   onToast: (text: string, isError?: boolean) => void;
   onExpensesChanged?: () => void;
   initialSplitOpen?: boolean;
+  autoApplyPending?: boolean;
 };
 
 export default function QuickExpenseLogger({
@@ -115,6 +116,7 @@ export default function QuickExpenseLogger({
   onToast,
   onExpensesChanged,
   initialSplitOpen = false,
+  autoApplyPending = false,
 }: Props) {
   const supabase = createClient();
 
@@ -129,6 +131,7 @@ export default function QuickExpenseLogger({
   const [excludedIds, setExcludedIds] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const autoAppliedRef = useRef(false);
 
   const storageKey = `whv:quick:${userId}`;
 
@@ -218,6 +221,13 @@ export default function QuickExpenseLogger({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
+
+  useEffect(() => {
+    if (!autoApplyPending || loading || autoAppliedRef.current) return;
+    autoAppliedRef.current = true;
+    if (items.length > 0) void handleSendToWeek();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoApplyPending, loading, items.length]);
 
   const participants = useMemo(() => {
     if (members.length === 0) return [userId];
@@ -556,7 +566,7 @@ export default function QuickExpenseLogger({
             )}
           </div>
 
-          <div className="mt-2 flex items-center justify-between rounded-xl border border-teal-500/40 bg-zinc-950 px-4 py-3">
+          <div className="mt-2 flex items-center justify-between rounded-xl border border-teal-500/40 bg-zinc-950 px-4 py-3 focus-within:border-teal-400">
             <span className="text-sm font-bold text-white">NZ$</span>
             <input
               type="text"
@@ -567,7 +577,7 @@ export default function QuickExpenseLogger({
               onKeyDown={(e) => {
                 if (e.key === "Enter") void handleSubmit();
               }}
-              className="w-full bg-transparent text-right text-xl font-bold tabular-nums text-zinc-300 placeholder:text-zinc-600 focus:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
+              className="w-full bg-transparent text-right text-xl font-bold tabular-nums text-zinc-300 placeholder:text-zinc-600 focus:outline-none"
             />
           </div>
 
@@ -746,7 +756,7 @@ export default function QuickExpenseLogger({
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900 ${cat.color}`}
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 ${cat.color}`}
                     >
                       <cat.Icon className="h-4 w-4" />
                     </span>
@@ -778,7 +788,7 @@ export default function QuickExpenseLogger({
                       type="button"
                       aria-label="Editar gasto"
                       onClick={() => startEdit(it)}
-                      className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition ${
+                      className={`inline-flex h-7 w-7 items-center justify-center rounded-full border transition ${
                         editingId === it.id
                           ? "border-amber-400/50 bg-amber-500/15 text-amber-300"
                           : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-teal-500/40 hover:bg-teal-500/10 hover:text-teal-300"
@@ -790,7 +800,7 @@ export default function QuickExpenseLogger({
                       type="button"
                       aria-label="Apagar gasto"
                       onClick={() => handleDeleteItem(it.id)}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

@@ -314,7 +314,7 @@ export default function ChartsAndSummary({
                       e.stopPropagation();
                       onRequestDeleteMonth(r.month);
                     }}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-700/70 bg-zinc-900/60 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-700/70 bg-zinc-900/60 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
                     aria-label={`Apagar ${r.label}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -421,7 +421,7 @@ export default function ChartsAndSummary({
                           e.stopPropagation();
                           onRequestDeleteMonth(r.month);
                         }}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-700/70 bg-zinc-900/60 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-700/70 bg-zinc-900/60 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
                         aria-label={`Apagar ${r.label}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />

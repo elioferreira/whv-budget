@@ -674,7 +674,7 @@ export default function WalletManager({
                           className="flex items-center justify-between py-3"
                         >
                           <div className="flex items-center gap-3">
-                            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-300">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-800 bg-zinc-950 text-zinc-300">
                               <Icon className="h-4 w-4" />
                             </span>
                             <div>

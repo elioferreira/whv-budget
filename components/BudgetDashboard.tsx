@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Shield, LogOut, Users, CreditCard, FilePlus2, User, Download, FileText, X } from "lucide-react";
+import { Shield, LogOut, Users, CreditCard, FilePlus2, User, Download, FileText, X, Sun, Moon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   computeRows,
@@ -83,6 +83,8 @@ export default function BudgetDashboard({
   const [view, setView] = useState<AppView>("home");
   const [walletTab, setWalletTab] = useState<"brasil" | "amigos">("brasil");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [autoApplyPending, setAutoApplyPending] = useState(false);
   const [pendingQuickCount, setPendingQuickCount] = useState(0);
   const [openSplitFromHome, setOpenSplitFromHome] = useState(false);
   const [lastWeekTotals, setLastWeekTotals] = useState<Record<QuickCategoryKey, number>>({
@@ -252,6 +254,28 @@ export default function BudgetDashboard({
   }, []);
 
   useEffect(() => {
+    const saved = localStorage.getItem("whv:theme");
+    if (saved === "light" || saved === "dark") setTheme(saved);
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try {
+      localStorage.setItem("whv:theme", next);
+    } catch {}
+    const root = document.documentElement;
+    if (next === "dark") {
+      root.classList.add("dark");
+      root.classList.remove("light");
+    } else {
+      root.classList.remove("dark");
+      root.classList.add("light");
+    }
+    setMenuOpen(false);
+  }
+
+  useEffect(() => {
     try {
       const raw = localStorage.getItem(`whv:quick:${userId}`);
       if (raw) {
@@ -324,6 +348,7 @@ export default function BudgetDashboard({
   const weeklySavings = weeklyNet - weeklyExpenseSum;
 
   function changeView(nextView: AppView) {
+    if (nextView === "logger") setAutoApplyPending(false);
     setView(nextView);
     if (nextView === "home" || nextView === "wallet") {
       refreshQuickExpenses();
@@ -526,6 +551,11 @@ export default function BudgetDashboard({
     else showMsg(`${formatMonthLabel(month)} zerado com sucesso`);
   }
 
+  function handleBringPendingQuick() {
+    changeView("logger");
+    setAutoApplyPending(true);
+  }
+
   function handleApplyQuickToDraft(totals: Record<QuickCategoryKey, number>, count: number) {
     const newDraft: ExpenseDraft = {
       fuel: Number(totals.fuel || 0),
@@ -539,6 +569,7 @@ export default function BudgetDashboard({
     try {
       localStorage.setItem(`whv:draft:${userId}`, JSON.stringify(newDraft));
     } catch {}
+    setAutoApplyPending(false);
     setView("weeks");
     window.scrollTo({ top: 0, behavior: "smooth" });
     showMsg(`${count} ${count === 1 ? "gasto enviado" : "gastos enviados"} para Gastos da Semana de ${formatMonthLabel(selectedMonth)}!`);
@@ -682,6 +713,24 @@ export default function BudgetDashboard({
                     Painel Admin
                   </Link>
                 )}
+
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-zinc-200 transition hover:bg-zinc-800"
+                >
+                  {theme === "dark" ? (
+                    <>
+                      <Sun className="h-4 w-4 text-amber-400" />
+                      Modo claro
+                    </>
+                  ) : (
+                    <>
+                      <Moon className="h-4 w-4 text-sky-400" />
+                      Modo escuro
+                    </>
+                  )}
+                </button>
 
                 <button
                   type="button"
@@ -930,6 +979,7 @@ export default function BudgetDashboard({
           onToast={showMsg}
           onExpensesChanged={refreshQuickExpenses}
           initialSplitOpen={openSplitFromHome}
+          autoApplyPending={autoApplyPending}
         />
       )}
 
@@ -950,7 +1000,7 @@ export default function BudgetDashboard({
           weeklyExpenseSum={weeklyExpenseSum}
           weeklySavings={weeklySavings}
           pendingQuickCount={pendingQuickCount}
-          onOpenLogger={() => changeView("logger")}
+          onBringPending={handleBringPendingQuick}
           draft={draft}
           updateDraft={updateDraft}
           registerWeek={registerWeek}
@@ -999,7 +1049,7 @@ export default function BudgetDashboard({
               </div>
               <button
                 onClick={() => setShowCloseModal(false)}
-                className="rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-full p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1038,7 +1088,7 @@ export default function BudgetDashboard({
               </div>
               <button
                 onClick={() => setProfileModalOpen(false)}
-                className="rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-full p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1113,7 +1163,7 @@ export default function BudgetDashboard({
               </div>
               <button
                 onClick={() => setGoalModalOpen(false)}
-                className="rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-full p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1172,7 +1222,7 @@ export default function BudgetDashboard({
               </div>
               <button
                 onClick={() => setDeleteTargetMonth(null)}
-                className="rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-full p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
               </button>

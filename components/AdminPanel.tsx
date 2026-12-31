@@ -205,19 +205,19 @@ export default function AdminPanel({
 
                 {/* Resumo financeiro */}
                 <div className="space-y-2 text-xs">
-                  <div className="flex justify-between rounded-lg bg-zinc-950/60 px-3 py-2">
+                  <div className="flex justify-between rounded-xl bg-zinc-950/60 px-3 py-2">
                     <span className="text-zinc-400">Meses com registro</span>
                     <span className="font-semibold text-zinc-200">{summary.activeMonths} / 13</span>
                   </div>
-                  <div className="flex justify-between rounded-lg bg-zinc-950/60 px-3 py-2">
+                  <div className="flex justify-between rounded-xl bg-zinc-950/60 px-3 py-2">
                     <span className="text-zinc-400">Semanas registradas</span>
                     <span className="font-semibold text-zinc-200">{summary.totalWeeks}</span>
                   </div>
-                  <div className="flex justify-between rounded-lg bg-zinc-950/60 px-3 py-2">
+                  <div className="flex justify-between rounded-xl bg-zinc-950/60 px-3 py-2">
                     <span className="text-zinc-400">Líquido acumulado</span>
                     <span className="font-semibold text-sky-300">{nzd.format(summary.totalNet)}</span>
                   </div>
-                  <div className="flex justify-between rounded-lg bg-zinc-950/60 px-3 py-2">
+                  <div className="flex justify-between rounded-xl bg-zinc-950/60 px-3 py-2">
                     <span className="text-zinc-400">Gastos acumulados</span>
                     <span className="font-semibold text-red-300">{nzd.format(summary.totalExpenses)}</span>
                   </div>
@@ -248,12 +248,12 @@ export default function AdminPanel({
                     onChange={(e) =>
                       setPasswords((prev) => ({ ...prev, [p.id]: e.target.value }))
                     }
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-950/80 px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-teal-500 focus:outline-none"
+                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950/80 px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-teal-500 focus:outline-none"
                   />
                   <button
                     onClick={() => handleResetPassword(p.id)}
                     disabled={busyUser === p.id}
-                    className="shrink-0 rounded-lg border border-teal-500/40 bg-teal-950/60 px-3 py-1.5 text-xs font-semibold text-teal-200 transition hover:bg-teal-900/60 disabled:opacity-50"
+                    className="shrink-0 rounded-xl border border-teal-500/40 bg-teal-950/60 px-3 py-1.5 text-xs font-semibold text-teal-200 transition hover:bg-teal-900/60 disabled:opacity-50"
                   >
                     {busyUser === p.id ? "..." : "Salvar"}
                   </button>
