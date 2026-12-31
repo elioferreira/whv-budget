@@ -56,7 +56,7 @@ export default function BottomToolbar({
                   }`}
                 />
                 {key === "logger" && pendingCount > 0 && (
-                  <span className="whv-nav-badge absolute -right-2 -top-1 inline-flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-teal-400 px-1 text-[9px] font-extrabold leading-none text-zinc-950 shadow-[0_0_0_2px_#18181b,0_2px_6px_rgba(20,184,166,0.45)]">
+                  <span className="whv-nav-badge absolute -right-2 -top-1 inline-flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-teal-400 px-1 text-[9px] font-bold leading-none text-zinc-950 shadow-[0_0_0_2px_#18181b,0_2px_6px_rgba(20,184,166,0.45)]">
                     {pendingCount}
                   </span>
                 )}

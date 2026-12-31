@@ -318,19 +318,19 @@ export default function ChartsAndSummary({
 
                 <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-zinc-400">Líquido</span>
+                    <span className="text-zinc-500">Líquido</span>
                     <span className="whitespace-nowrap font-semibold tabular-nums text-sky-400">
                       {formatNzd(r.net)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-zinc-400">Gastos</span>
+                    <span className="text-zinc-500">Gastos</span>
                     <span className="whitespace-nowrap font-semibold tabular-nums text-red-500">
                       {formatNzd(r.totalExpenses)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-zinc-400">Economia</span>
+                    <span className="text-zinc-500">Economia</span>
                     <span
                       className={`whitespace-nowrap font-semibold tabular-nums ${
                         r.savings < 0 ? "text-red-500" : "text-emerald-500"
@@ -340,7 +340,7 @@ export default function ChartsAndSummary({
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-zinc-400">Acum.</span>
+                    <span className="text-zinc-500">Acum.</span>
                     <span className="whitespace-nowrap font-semibold tabular-nums text-zinc-200">
                       {formatNzd(r.accumulated)}
                     </span>

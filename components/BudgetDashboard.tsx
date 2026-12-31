@@ -884,7 +884,7 @@ export default function BudgetDashboard({
 
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
                   Líquido
                 </p>
                 <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-sky-400 sm:text-sm">
@@ -892,7 +892,7 @@ export default function BudgetDashboard({
                 </p>
               </div>
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
                   Gastos
                 </p>
                 <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-red-500 sm:text-sm">
@@ -900,7 +900,7 @@ export default function BudgetDashboard({
                 </p>
               </div>
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-2.5">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">
                   Economia
                 </p>
                 <p className="mt-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-emerald-500 sm:text-sm">
@@ -923,7 +923,7 @@ export default function BudgetDashboard({
                 <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
                   Acertos Amigos
                 </h2>
-                <p className="mt-0.5 text-[11px] text-zinc-400">
+                <p className="mt-0.5 text-[11px] text-zinc-500">
                   Grupo de {Math.max(members.length, 3)} pessoas ·{" "}
                   {friendsHomeSummary.count > 0 ? "Pendências ativas" : "Tudo em dia"}
                 </p>
@@ -943,7 +943,7 @@ export default function BudgetDashboard({
                 <p className="mt-1 whitespace-nowrap text-sm font-black tabular-nums text-white">
                   {formatNzDollar(friendsHomeSummary.totalToPay)}
                 </p>
-                <p className="truncate text-[10px] text-zinc-400">
+                <p className="truncate text-[10px] text-zinc-500">
                   {friendsHomeSummary.topPayName
                     ? `Para ${friendsHomeSummary.topPayName}`
                     : "Ninguém"}
@@ -957,7 +957,7 @@ export default function BudgetDashboard({
                 <p className="mt-1 whitespace-nowrap text-sm font-black tabular-nums text-white">
                   {formatNzDollar(friendsHomeSummary.totalToReceive)}
                 </p>
-                <p className="truncate text-[10px] text-zinc-400">
+                <p className="truncate text-[10px] text-zinc-500">
                   {friendsHomeSummary.topReceiveName
                     ? `De ${friendsHomeSummary.topReceiveName}`
                     : "Ninguém"}

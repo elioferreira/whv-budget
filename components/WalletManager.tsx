@@ -616,7 +616,7 @@ export default function WalletManager({
           </section>
 
           {friendsList.length > 0 && (
-            <p className="px-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+            <p className="px-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
               O QUE CADA UM DEVE
             </p>
           )}
@@ -692,7 +692,7 @@ export default function WalletManager({
                             <p className="text-xs font-bold tabular-nums text-white">
                               {formatNzd(it.amount)}
                             </p>
-                            <p className="text-[10px] text-zinc-400">
+                            <p className="text-[10px] text-zinc-500">
                               {formatShortDatePt(it.date)}
                             </p>
                           </div>
@@ -753,7 +753,7 @@ export default function WalletManager({
             })}
 
             {friendsList.length === 0 && (
-              <p className="rounded-2xl border border-dashed border-zinc-800 px-4 py-8 text-center text-xs text-zinc-400">
+              <p className="rounded-2xl border border-dashed border-zinc-800 px-4 py-8 text-center text-xs text-zinc-500">
                 Nenhum gasto dividido pendente.
               </p>
             )}

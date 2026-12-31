@@ -488,7 +488,7 @@ export default function QuickExpenseLogger({
     onExpensesChanged?.();
   }
 
-  if (loading) return <p className="p-6 text-sm text-zinc-400">Carregando anotações...</p>;
+  if (loading) return <p className="p-6 text-sm text-zinc-500">Carregando anotações...</p>;
 
   return (
     <div className="space-y-4 pb-28">
@@ -577,7 +577,7 @@ export default function QuickExpenseLogger({
               onKeyDown={(e) => {
                 if (e.key === "Enter") void handleSubmit();
               }}
-              className="w-full bg-transparent text-right text-xl font-bold tabular-nums text-zinc-300 placeholder:text-zinc-600 focus:outline-none"
+              className="w-full bg-transparent text-right text-xl font-bold tabular-nums text-zinc-300 placeholder:text-zinc-600 focus:text-white focus:outline-none"
             />
           </div>
 
@@ -589,7 +589,7 @@ export default function QuickExpenseLogger({
             onKeyDown={(e) => {
               if (e.key === "Enter") void handleSubmit();
             }}
-            className="mt-2.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-400 focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
+            className="mt-2.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
           />
 
           {/* DIVIDIR COM AMIGOS */}
@@ -664,7 +664,7 @@ export default function QuickExpenseLogger({
                           className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                             included
                               ? "border-teal-400/50 bg-teal-500/15 text-teal-200"
-                              : "border-zinc-700 bg-zinc-950 text-zinc-400 line-through"
+                              : "border-zinc-700 bg-zinc-950 text-zinc-500 line-through"
                           } ${isPayer ? "cursor-default opacity-90" : ""}`}
                         >
                           {included && <Check className="h-3 w-3" />}
@@ -727,7 +727,7 @@ export default function QuickExpenseLogger({
             <button
               type="button"
               onClick={() => setConfirmClear(true)}
-              className="text-[11px] text-zinc-400 underline decoration-zinc-600 underline-offset-2 hover:text-red-400"
+              className="text-[11px] text-zinc-500 underline decoration-zinc-600 underline-offset-2 hover:text-red-400"
             >
               Limpar tudo
             </button>
@@ -735,7 +735,7 @@ export default function QuickExpenseLogger({
         </div>
 
         {items.length === 0 ? (
-          <p className="px-2 py-5 text-center text-xs text-zinc-400">
+          <p className="px-2 py-5 text-center text-xs text-zinc-500">
             Nenhum gasto anotado nesta semana.
           </p>
         ) : (
@@ -764,7 +764,7 @@ export default function QuickExpenseLogger({
                       <p className="truncate text-sm font-medium text-zinc-100">
                         {it.description}
                       </p>
-                      <p className="text-[11px] text-zinc-400">
+                      <p className="text-[11px] text-zinc-500">
                         {cat.label}
                         {it.split_with.length > 0
                           ? ` · dividido (${parts.length}x) · pagou: ${paidByName}`
@@ -791,7 +791,7 @@ export default function QuickExpenseLogger({
                       className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition ${
                         editingId === it.id
                           ? "border-amber-400/50 bg-amber-500/15 text-amber-300"
-                          : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-teal-500/40 hover:bg-teal-500/10 hover:text-teal-300"
+                          : "border-zinc-800 bg-zinc-900 text-zinc-500 hover:border-teal-500/40 hover:bg-teal-500/10 hover:text-teal-300"
                       }`}
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -800,7 +800,7 @@ export default function QuickExpenseLogger({
                       type="button"
                       aria-label="Apagar gasto"
                       onClick={() => handleDeleteItem(it.id)}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-500 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
