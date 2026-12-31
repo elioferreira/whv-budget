@@ -18,6 +18,14 @@ body {
   padding-right: env(safe-area-inset-right, 0px);
 }
 
+/* No modo paisagem do celular, um pouco mais de folga nas laterais */
+@media (orientation: landscape) and (max-height: 540px) {
+  body {
+    padding-left: calc(env(safe-area-inset-left, 0px) + 12px);
+    padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
+  }
+}
+
 /* No modo paisagem, tira janelas fixas e modais de baixo do notch */
 .fixed.inset-0,
 .fixed.inset-x-0 {
