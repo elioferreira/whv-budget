@@ -1049,7 +1049,7 @@ export default function BudgetDashboard({
               </div>
               <button
                 onClick={() => setShowCloseModal(false)}
-                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-xl p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1088,7 +1088,7 @@ export default function BudgetDashboard({
               </div>
               <button
                 onClick={() => setProfileModalOpen(false)}
-                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-xl p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1163,7 +1163,7 @@ export default function BudgetDashboard({
               </div>
               <button
                 onClick={() => setGoalModalOpen(false)}
-                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-xl p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1222,7 +1222,7 @@ export default function BudgetDashboard({
               </div>
               <button
                 onClick={() => setDeleteTargetMonth(null)}
-                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-xl p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
               </button>

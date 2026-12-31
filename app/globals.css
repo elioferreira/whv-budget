@@ -258,7 +258,8 @@ html.light [class~="bg-emerald-600"] *,
 html.light [class~="bg-red-500"] *,
 html.light [class~="bg-red-600"] *,
 html.light [class~="bg-amber-500"] *,
-html.light [class~="bg-orange-500"] * {
+html.light [class~="bg-orange-500"] *,
+html.light [class~="from-orange-400"] * {
   color: #ffffff !important;
 }
 

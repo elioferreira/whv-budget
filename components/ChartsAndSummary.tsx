@@ -171,7 +171,7 @@ export default function ChartsAndSummary({
             <button
               type="button"
               onClick={() => setChartMode("bars")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-[11px] font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1 text-[11px] font-semibold transition ${
                 chartMode === "bars"
                   ? "bg-zinc-800 text-teal-300 shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200"
@@ -183,7 +183,7 @@ export default function ChartsAndSummary({
             <button
               type="button"
               onClick={() => setChartMode("area")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-[11px] font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1 text-[11px] font-semibold transition ${
                 chartMode === "area"
                   ? "bg-zinc-800 text-teal-300 shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200"
@@ -309,7 +309,7 @@ export default function ChartsAndSummary({
                       e.stopPropagation();
                       onRequestDeleteMonth(r.month);
                     }}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-700/70 bg-zinc-900/60 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-xl border border-zinc-700/70 bg-zinc-900/60 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
                     aria-label={`Apagar ${r.label}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -416,7 +416,7 @@ export default function ChartsAndSummary({
                           e.stopPropagation();
                           onRequestDeleteMonth(r.month);
                         }}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-700/70 bg-zinc-900/60 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-xl border border-zinc-700/70 bg-zinc-900/60 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
                         aria-label={`Apagar ${r.label}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
