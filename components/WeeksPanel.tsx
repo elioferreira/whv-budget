@@ -267,7 +267,7 @@ export default function WeeksPanel({
               <button
                 type="button"
                 onClick={onBringPending}
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-orange-400/40 bg-gradient-to-b from-orange-500/25 to-orange-500/5 px-2 py-1 text-[10px] font-bold leading-none text-orange-200 transition hover:border-orange-400/60 hover:from-orange-500/35 hover:to-orange-500/10"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-orange-400/35 bg-gradient-to-br from-orange-500/35 via-orange-500/10 to-[#09090b] px-2 py-1 text-[10px] font-bold leading-none text-orange-200 transition hover:border-orange-400/55 hover:from-orange-500/45 hover:to-[#09090b]"
               >
                 <ArrowDownToLine className="h-3 w-3 shrink-0" />
                 {pendingQuickCount === 1

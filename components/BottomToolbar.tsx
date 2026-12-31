@@ -61,7 +61,7 @@ export default function BottomToolbar({
                 />
                 <span className="truncate leading-none">{label}</span>
                 {key === "logger" && pendingCount > 0 && (
-                  <span className="absolute right-1.5 top-1 inline-flex min-w-[15px] items-center justify-center rounded-full bg-sky-400 px-1 text-[9px] font-bold text-zinc-950">
+                  <span className="absolute right-1.5 top-1 inline-flex min-w-[15px] items-center justify-center rounded-full bg-zinc-200 px-1 text-[9px] font-bold text-zinc-900">
                     {pendingCount}
                   </span>
                 )}
