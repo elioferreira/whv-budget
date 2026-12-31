@@ -270,8 +270,9 @@ export default function WeeksPanel({
                 className="whv-bring-btn inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1 text-[10px] font-bold leading-none text-red-200 transition hover:brightness-125"
                 style={{
                   background:
-                    "linear-gradient(135deg, rgba(127, 29, 29, 0.45) 0%, rgba(20, 10, 10, 0.96) 55%, #09090b 100%)",
-                  border: "1px solid rgba(248, 113, 113, 0.32)",
+                    "linear-gradient(180deg, rgba(127, 29, 29, 0.24) 0%, rgba(20, 10, 10, 0.96) 45%, #09090b 100%)",
+                  border: "1px solid rgba(248, 113, 113, 0.28)",
+                  boxShadow: "0 0 28px rgba(239, 68, 68, 0.08)",
                 }}
               >
                 <ArrowDownToLine className="h-3 w-3 shrink-0" />

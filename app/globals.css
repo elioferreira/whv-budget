@@ -388,8 +388,9 @@ html.light .whv-week-savings {
 }
 
 html.light .whv-bring-btn {
-  background: linear-gradient(135deg, #fee2e2 0%, #ffffff 60%) !important;
+  background: linear-gradient(180deg, #fee2e2 0%, #ffffff 60%) !important;
   border-color: #fecaca !important;
+  box-shadow: none !important;
 }
 
 html.light .whv-toolbar-fade {
