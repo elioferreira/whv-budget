@@ -26,7 +26,7 @@ const numberBR = new Intl.NumberFormat("pt-BR", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-const formatNzd = (value: number) => `$${numberBR.format(Number(value) || 0)}`;
+const formatNzd = (value: number) => `NZ$ ${numberBR.format(Number(value) || 0)}`;
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 function ChartTooltip({
@@ -58,10 +58,10 @@ function ChartTooltip({
             <span
               className={`font-semibold tabular-nums ${
                 item.name === "Sal. Líquido" || item.name === "Acumulado"
-                  ? "text-sky-300"
+                  ? "text-teal-300"
                   : item.name === "Total Gastos"
                   ? "text-red-300"
-                  : "text-emerald-300"
+                  : "text-teal-300"
               }`}
             >
               {formatNzd(Number(item.value))}
@@ -122,14 +122,14 @@ export default function ChartsAndSummary({
     <div className="space-y-4 pb-4">
       {/* CABEÇALHO — 3 CARDS PEQUENOS EM LINHA */}
       <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-2xl border border-sky-500/25 bg-sky-950/30 p-2.5">
+        <div className="rounded-2xl border border-teal-500/25 bg-teal-950/30 p-2.5">
           <div className="flex items-center gap-1">
-            <TrendingUp className="h-3.5 w-3.5 text-sky-300" />
-            <p className="text-[9px] font-bold uppercase tracking-wider text-sky-300/80">
+            <TrendingUp className="h-3.5 w-3.5 text-teal-300" />
+            <p className="text-[11px] font-bold tracking-wide text-teal-300/80">
               Líquido
             </p>
           </div>
-          <p className="mt-1.5 whitespace-nowrap text-xs font-black tabular-nums text-sky-300 sm:text-sm">
+          <p className="mt-1.5 whitespace-nowrap text-xs font-black tabular-nums text-teal-300 sm:text-sm">
             {formatNzd(totals.totalNet)}
           </p>
         </div>
@@ -137,7 +137,7 @@ export default function ChartsAndSummary({
         <div className="rounded-2xl border border-red-500/25 bg-red-950/30 p-2.5">
           <div className="flex items-center gap-1">
             <TrendingDown className="h-3.5 w-3.5 text-red-300" />
-            <p className="text-[9px] font-bold uppercase tracking-wider text-red-300/80">
+            <p className="text-[11px] font-bold tracking-wide text-red-300/80">
               Gastos
             </p>
           </div>
@@ -146,17 +146,17 @@ export default function ChartsAndSummary({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-emerald-500/25 bg-emerald-950/30 p-2.5">
+        <div className="rounded-2xl border border-teal-500/25 bg-teal-950/30 p-2.5">
           <div className="flex items-center gap-1">
-            <PiggyBank className="h-3.5 w-3.5 text-emerald-300" />
-            <p className="text-[9px] font-bold uppercase tracking-wider text-emerald-300/80">
+            <PiggyBank className="h-3.5 w-3.5 text-teal-300" />
+            <p className="text-[11px] font-bold tracking-wide text-teal-300/80">
               Economia
             </p>
           </div>
-          <p className="mt-1.5 whitespace-nowrap text-xs font-black tabular-nums text-emerald-300 sm:text-sm">
+          <p className="mt-1.5 whitespace-nowrap text-xs font-black tabular-nums text-teal-300 sm:text-sm">
             {formatNzd(totals.totalSavings)}
           </p>
-          <p className="whitespace-nowrap text-[8.5px] text-emerald-200/60">
+          <p className="whitespace-nowrap text-[10px] text-teal-200/60">
             {brl.format(totals.totalSavings * exchangeRate)}
           </p>
         </div>
@@ -176,7 +176,7 @@ export default function ChartsAndSummary({
               onClick={() => setChartMode("bars")}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
                 chartMode === "bars"
-                  ? "bg-zinc-800 text-sky-300 shadow-sm"
+                  ? "bg-zinc-800 text-teal-300 shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
               style={{ borderRadius: 9999 }}
@@ -189,7 +189,7 @@ export default function ChartsAndSummary({
               onClick={() => setChartMode("area")}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
                 chartMode === "area"
-                  ? "bg-zinc-800 text-sky-300 shadow-sm"
+                  ? "bg-zinc-800 text-teal-300 shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
               style={{ borderRadius: 9999 }}
@@ -230,9 +230,9 @@ export default function ChartsAndSummary({
                   wrapperStyle={{ outline: "none", zIndex: 50 }}
                 />
                 <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
-                <Bar dataKey="Sal. Líquido" fill="#38bdf8" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Sal. Líquido" fill="#2dd4bf" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="Total Gastos" fill="#f87171" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Economias" fill="#34d399" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Economias" fill="#e4e4e7" radius={[4, 4, 0, 0]} />
               </BarChart>
             ) : (
               <AreaChart
@@ -241,8 +241,8 @@ export default function ChartsAndSummary({
               >
                 <defs>
                   <linearGradient id="acumGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.45} />
-                    <stop offset="95%" stopColor="#38bdf8" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#2dd4bf" stopOpacity={0.45} />
+                    <stop offset="95%" stopColor="#2dd4bf" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#27272a" opacity={0.5} />
@@ -269,7 +269,7 @@ export default function ChartsAndSummary({
                 <Area
                   type="monotone"
                   dataKey="Acumulado"
-                  stroke="#38bdf8"
+                  stroke="#2dd4bf"
                   strokeWidth={2.5}
                   fill="url(#acumGrad)"
                 />
@@ -296,14 +296,14 @@ export default function ChartsAndSummary({
                 onClick={() => onSelectMonth(r.month)}
                 className={`rounded-xl border p-3 transition ${
                   isSelected
-                    ? "border-sky-500/50 bg-sky-950/40"
+                    ? "border-teal-500/50 bg-teal-950/40"
                     : "border-zinc-800 bg-zinc-950/50"
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-bold text-zinc-100">{r.label}</span>
-                    <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
+                    <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[11px] font-semibold text-zinc-300">
                       {r.weeks} sem.
                     </span>
                   </div>
@@ -323,29 +323,29 @@ export default function ChartsAndSummary({
 
                 <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-zinc-500">Líquido</span>
-                    <span className="whitespace-nowrap font-semibold tabular-nums text-sky-300">
+                    <span className="text-zinc-400">Líquido</span>
+                    <span className="whitespace-nowrap font-semibold tabular-nums text-teal-300">
                       {formatNzd(r.net)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-zinc-500">Gastos</span>
+                    <span className="text-zinc-400">Gastos</span>
                     <span className="whitespace-nowrap font-semibold tabular-nums text-red-400">
                       {formatNzd(r.totalExpenses)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-zinc-500">Economia</span>
+                    <span className="text-zinc-400">Economia</span>
                     <span
                       className={`whitespace-nowrap font-semibold tabular-nums ${
-                        r.savings < 0 ? "text-red-400" : "text-emerald-400"
+                        r.savings < 0 ? "text-red-400" : "text-teal-400"
                       }`}
                     >
                       {formatNzd(r.savings)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-zinc-500">Acum.</span>
+                    <span className="text-zinc-400">Acum.</span>
                     <span className="whitespace-nowrap font-semibold tabular-nums text-zinc-200">
                       {formatNzd(r.accumulated)}
                     </span>
@@ -359,7 +359,7 @@ export default function ChartsAndSummary({
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-[11px] xl:text-xs">
             <thead>
-              <tr className="border-b border-zinc-700 bg-zinc-800/80 text-[10px] uppercase text-zinc-300">
+              <tr className="border-b border-zinc-700 bg-zinc-800/80 text-[11px] uppercase text-zinc-300">
                 <th className="px-1.5 py-2">Mês</th>
                 <th className="px-1.5 py-2">Sem.</th>
                 <th className="px-1.5 py-2">Bruto</th>
@@ -386,7 +386,7 @@ export default function ChartsAndSummary({
                     key={r.month}
                     onClick={() => onSelectMonth(r.month)}
                     className={`cursor-pointer border-b border-zinc-800 transition hover:bg-zinc-800/50 ${
-                      isSelected ? "bg-sky-950/40" : ""
+                      isSelected ? "bg-teal-950/40" : ""
                     }`}
                   >
                     <td className="px-1.5 py-2 font-semibold text-zinc-100">{r.label}</td>
@@ -406,7 +406,7 @@ export default function ChartsAndSummary({
                     </td>
                     <td
                       className={`px-1.5 py-2 whitespace-nowrap font-bold ${
-                        r.savings < 0 ? "text-red-400" : "text-emerald-400"
+                        r.savings < 0 ? "text-red-400" : "text-teal-400"
                       }`}
                     >
                       {formatNzd(r.savings)}

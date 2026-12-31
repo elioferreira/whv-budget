@@ -81,7 +81,7 @@ export default function BrandLogo({
               <span className="bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text text-transparent">
                 New Zealand
               </span>
-              <span className="text-zinc-500">•</span>
+              <span className="text-zinc-400">•</span>
               <span className="bg-gradient-to-b from-zinc-300 to-zinc-500 bg-clip-text text-transparent">
                 2027/2028
               </span>

@@ -43,20 +43,20 @@ export default function BottomToolbar({
               key={key}
               type="button"
               onClick={() => onSelectView(key)}
-              className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-[10px] font-semibold transition ${
+              className={`relative flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2.5 text-[11px] font-semibold transition focus-visible:ring-2 focus-visible:ring-teal-500/40 ${
                 isActive
                   ? "bg-zinc-700/80 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
               <Icon
-                className={`h-[19px] w-[19px] ${
+                className={`h-5 w-5 ${
                   isActive ? "text-white" : "text-zinc-400"
                 }`}
               />
               <span className="truncate leading-none">{label}</span>
               {key === "logger" && pendingCount > 0 && (
-                <span className="absolute right-1.5 top-1 inline-flex min-w-[15px] items-center justify-center rounded-full bg-sky-400 px-1 text-[9px] font-bold text-zinc-950">
+                <span className="absolute right-1.5 top-1 inline-flex min-w-[15px] items-center justify-center rounded-full bg-teal-300 px-1 text-[11px] font-bold text-zinc-950">
                   {pendingCount}
                 </span>
               )}

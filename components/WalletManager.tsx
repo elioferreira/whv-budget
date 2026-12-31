@@ -388,10 +388,10 @@ export default function WalletManager({
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
             <div className="relative grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-sky-400">
+                <p className="text-[11px] font-bold tracking-wide text-teal-300">
                   Recebido em NZD
                 </p>
-                <p className="mt-1.5 text-xl font-black tabular-nums text-white">
+                <p className="mt-1.5 whitespace-nowrap text-lg font-black tabular-nums text-white">
                   {formatNzd(availableNzd)}
                 </p>
                 <p className="mt-1 text-[11px] leading-snug text-zinc-400">
@@ -400,10 +400,10 @@ export default function WalletManager({
               </div>
 
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-400">
+                <p className="text-[11px] font-bold tracking-wide text-teal-400">
                   Aplicado no Brasil
                 </p>
-                <p className="mt-1.5 text-xl font-black tabular-nums text-white">
+                <p className="mt-1.5 whitespace-nowrap text-lg font-black tabular-nums text-white">
                   {formatBrl(appliedTotalBrl)}
                 </p>
                 <p className="mt-1 text-[11px] leading-snug text-zinc-400">
@@ -418,7 +418,7 @@ export default function WalletManager({
 
             <p className="mt-3 text-xs text-zinc-400">
               Disponível para converter e aplicar:{" "}
-              <span className="font-bold text-sky-400">{formatNzd(availableNzd)}</span>
+              <span className="font-bold text-teal-300">{formatNzd(availableNzd)}</span>
             </p>
           </section>
 
@@ -439,7 +439,7 @@ export default function WalletManager({
                     placeholder="0,00"
                     value={simNzdText}
                     onChange={(e) => setSimNzdText(e.target.value.replace(/[^0-9.,-]/g, ""))}
-                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white placeholder:text-zinc-600 focus:outline-none"
+                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white placeholder:text-zinc-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
                   />
                 </div>
               </div>
@@ -453,7 +453,7 @@ export default function WalletManager({
                     inputMode="decimal"
                     value={simRateText}
                     onChange={(e) => handleSimRateChange(e.target.value)}
-                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none"
+                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
                   />
                 </div>
               </div>
@@ -461,7 +461,7 @@ export default function WalletManager({
 
             <div className="mt-3 flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-3">
               <span className="text-xs text-zinc-400">Você recebe</span>
-              <span className="text-base font-black tabular-nums text-emerald-400">
+              <span className="text-base font-black tabular-nums text-teal-400">
                 {formatBrl(simReceiveBrl)}
               </span>
             </div>
@@ -481,7 +481,7 @@ export default function WalletManager({
                   placeholder="dd/mm/aaaa"
                   value={applyDate}
                   onChange={(e) => setApplyDate(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-teal-500 focus:outline-none"
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
                 />
               </div>
 
@@ -492,7 +492,7 @@ export default function WalletManager({
                   placeholder="Ex.: Nubank"
                   value={applyInstitution}
                   onChange={(e) => setApplyInstitution(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-teal-500 focus:outline-none"
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
                 />
               </div>
 
@@ -506,7 +506,7 @@ export default function WalletManager({
                     placeholder="0,00"
                     value={applyValueText}
                     onChange={(e) => setApplyValueText(e.target.value.replace(/[^0-9.,-]/g, ""))}
-                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white placeholder:text-zinc-600 focus:outline-none"
+                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white placeholder:text-zinc-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
                   />
                 </div>
               </div>
@@ -519,7 +519,7 @@ export default function WalletManager({
                     inputMode="numeric"
                     value={applyCdiPctText}
                     onChange={(e) => setApplyCdiPctText(e.target.value.replace(/[^0-9]/g, ""))}
-                    className="w-full bg-transparent text-sm font-bold text-white focus:outline-none"
+                    className="w-full bg-transparent text-sm font-bold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
                   />
                   <span className="text-xs font-semibold text-zinc-400">%</span>
                 </div>
@@ -550,7 +550,7 @@ export default function WalletManager({
               </div>
               <div>
                 <p className="text-[11px] text-zinc-400">Rendimento</p>
-                <p className="mt-1 text-xl font-black tabular-nums text-emerald-400">
+                <p className="mt-1 text-xl font-black tabular-nums text-teal-400">
                   +{formatBrl(yieldBrlTotal)}
                 </p>
               </div>
@@ -590,7 +590,7 @@ export default function WalletManager({
 
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-red-400">
+                <p className="text-[11px] font-bold tracking-wide text-red-400">
                   A pagar
                 </p>
                 <p className="mt-1 text-lg font-black tabular-nums text-white">
@@ -602,7 +602,7 @@ export default function WalletManager({
               </div>
 
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-400">
+                <p className="text-[11px] font-bold tracking-wide text-teal-400">
                   A receber
                 </p>
                 <p className="mt-1 text-lg font-black tabular-nums text-white">
@@ -616,7 +616,7 @@ export default function WalletManager({
           </section>
 
           {friendsList.length > 0 && (
-            <p className="px-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+            <p className="px-1 text-[11px] font-bold tracking-wide text-zinc-400">
               O QUE CADA UM DEVE
             </p>
           )}
@@ -638,8 +638,8 @@ export default function WalletManager({
                       <span
                         className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold ${
                           iOwe
-                            ? "bg-indigo-500/20 text-indigo-300"
-                            : "bg-emerald-500/20 text-emerald-300"
+                            ? "bg-red-500/20 text-red-300"
+                            : "bg-teal-500/20 text-teal-300"
                         }`}
                       >
                         {friend.name.charAt(0).toUpperCase()}
@@ -648,7 +648,7 @@ export default function WalletManager({
                         <p className="text-sm font-bold text-white">{friend.name}</p>
                         <p
                           className={`text-xs font-medium ${
-                            iOwe ? "text-red-400" : "text-emerald-400"
+                            iOwe ? "text-red-400" : "text-teal-400"
                           }`}
                         >
                           {iOwe ? "Você deve" : "Te deve"}
@@ -658,7 +658,7 @@ export default function WalletManager({
 
                     <p
                       className={`text-lg font-black tabular-nums ${
-                        iOwe ? "text-red-400" : "text-emerald-400"
+                        iOwe ? "text-red-400" : "text-teal-400"
                       }`}
                     >
                       {formatNzd(netAmount)}
@@ -692,7 +692,7 @@ export default function WalletManager({
                             <p className="text-xs font-bold tabular-nums text-white">
                               {formatNzd(it.amount)}
                             </p>
-                            <p className="text-[10px] text-zinc-500">
+                            <p className="text-[11px] text-zinc-400">
                               {formatShortDatePt(it.date)}
                             </p>
                           </div>
@@ -753,7 +753,7 @@ export default function WalletManager({
             })}
 
             {friendsList.length === 0 && (
-              <p className="rounded-2xl border border-dashed border-zinc-800 px-4 py-8 text-center text-xs text-zinc-500">
+              <p className="rounded-2xl border border-dashed border-zinc-800 px-4 py-8 text-center text-xs text-zinc-400">
                 Nenhum gasto dividido pendente.
               </p>
             )}
