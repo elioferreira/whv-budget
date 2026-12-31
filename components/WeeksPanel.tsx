@@ -258,27 +258,27 @@ export default function WeeksPanel({
           boxShadow: "0 0 28px rgba(239, 68, 68, 0.08)",
         }}
       >
-        <div className="flex items-start justify-between gap-2">
-          <div>
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
             <h2 className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-zinc-300">
               GASTOS DA SEMANA
             </h2>
-            <p className="mt-0.5 text-[11px] text-zinc-500">
-              Preencha aqui ou traga os gastos anotados
-            </p>
+            {pendingQuickCount > 0 && (
+              <button
+                type="button"
+                onClick={onBringPending}
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-orange-400/40 bg-gradient-to-b from-orange-500/25 to-orange-500/5 px-2 py-1 text-[10px] font-bold leading-none text-orange-200 transition hover:border-orange-400/60 hover:from-orange-500/35 hover:to-orange-500/10"
+              >
+                <ArrowDownToLine className="h-3 w-3 shrink-0" />
+                {pendingQuickCount === 1
+                  ? "Trazer 1 gasto anotado"
+                  : `Trazer ${pendingQuickCount} gastos anotados`}
+              </button>
+            )}
           </div>
-          {pendingQuickCount > 0 && (
-            <button
-              type="button"
-              onClick={onBringPending}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-orange-400/40 bg-gradient-to-b from-orange-500/25 to-orange-500/5 px-2.5 py-1.5 text-[10px] font-bold text-orange-200 transition hover:border-orange-400/60 hover:from-orange-500/35 hover:to-orange-500/10"
-            >
-              <ArrowDownToLine className="h-3.5 w-3.5" />
-              {pendingQuickCount === 1
-                ? "Trazer 1 gasto anotado"
-                : `Trazer ${pendingQuickCount} gastos anotados`}
-            </button>
-          )}
+          <p className="mt-1 text-[11px] text-zinc-500">
+            Preencha aqui ou traga os gastos anotados
+          </p>
         </div>
 
         <div className="space-y-2">
