@@ -309,6 +309,7 @@ html.light [class~="text-amber-400"] {
   color: #d97706 !important;
 }
 
+html.light [class~="text-orange-200"],
 html.light [class~="text-orange-400"] {
   color: #ea580c !important;
 }
