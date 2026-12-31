@@ -33,7 +33,7 @@ export default function BottomToolbar({
       style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px), 12px)" }}
     >
       <nav
-        className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-1 rounded-[28px] border border-zinc-700/70 bg-zinc-900/85 px-2 py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl"
+        className="pointer-events-auto flex w-full max-w-sm items-center justify-between gap-0.5 rounded-2xl border border-zinc-700/70 bg-zinc-900/85 px-1.5 py-1 shadow-[0_12px_36px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl"
         aria-label="Navegação principal"
       >
         {NAV_ITEMS.map(({ key, label, Icon }) => {
@@ -43,7 +43,7 @@ export default function BottomToolbar({
               key={key}
               type="button"
               onClick={() => onSelectView(key)}
-              className={`relative flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2.5 text-[11px] font-semibold transition focus-visible:ring-2 focus-visible:ring-teal-500/40 ${
+              className={`relative flex min-h-[40px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition focus-visible:ring-2 focus-visible:ring-teal-500/40 ${
                 isActive
                   ? "bg-zinc-700/80 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                   : "text-zinc-400 hover:text-zinc-200"
@@ -51,12 +51,12 @@ export default function BottomToolbar({
             >
               <span className="relative inline-flex">
                 <Icon
-                  className={`h-5 w-5 ${
+                  className={`h-[18px] w-[18px] ${
                     isActive ? "text-white" : "text-zinc-400"
                   }`}
                 />
                 {key === "logger" && pendingCount > 0 && (
-                  <span className="whv-nav-badge absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-teal-400 px-1 text-[10px] font-extrabold leading-none text-zinc-950 shadow-[0_0_0_2px_#18181b,0_2px_6px_rgba(20,184,166,0.45)]">
+                  <span className="whv-nav-badge absolute -right-2 -top-1 inline-flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-teal-400 px-1 text-[9px] font-extrabold leading-none text-zinc-950 shadow-[0_0_0_2px_#18181b,0_2px_6px_rgba(20,184,166,0.45)]">
                     {pendingCount}
                   </span>
                 )}

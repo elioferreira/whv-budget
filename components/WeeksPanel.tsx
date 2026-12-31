@@ -123,7 +123,7 @@ export default function WeeksPanel({
             <select
               value={selectedMonth}
               onChange={(e) => onSelectMonth(e.target.value)}
-              className="appearance-none rounded-full border border-zinc-700/80 bg-zinc-950 px-3 py-1.5 pr-6 text-[11px] font-bold text-white focus:border-teal-500 focus:outline-none"
+              className="appearance-none rounded-xl border border-zinc-700/80 bg-zinc-950 px-3 py-1.5 pr-6 text-[11px] font-bold text-white focus:border-teal-500 focus:outline-none"
             >
               {MONTHS.map((m) => (
                 <option key={m} value={m} className="bg-zinc-900 text-zinc-100">
@@ -271,7 +271,7 @@ export default function WeeksPanel({
             <button
               type="button"
               onClick={onBringPending}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-teal-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-[0_2px_12px_rgba(20,184,166,0.35)] transition hover:bg-teal-400 active:scale-95"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-[0_2px_12px_rgba(249,115,22,0.4)] transition hover:bg-orange-400 active:scale-95"
             >
               <ArrowDownToLine className="h-3.5 w-3.5" />
               Trazer gastos anotados ({pendingQuickCount})

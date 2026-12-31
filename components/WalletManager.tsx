@@ -636,7 +636,7 @@ export default function WalletManager({
                   <div className="flex items-center justify-between border-b border-zinc-800 p-4">
                     <div className="flex items-center gap-3">
                       <span
-                        className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold ${
+                        className={`flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold ${
                           iOwe
                             ? "bg-red-500/20 text-red-400"
                             : "bg-emerald-500/20 text-emerald-400"

@@ -634,7 +634,7 @@ export default function QuickExpenseLogger({
                           key={m.id}
                           type="button"
                           onClick={() => setPaidBy(m.id)}
-                          className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                          className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                             active
                               ? "border-teal-400/60 bg-teal-500/20 text-teal-200"
                               : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
@@ -661,7 +661,7 @@ export default function QuickExpenseLogger({
                           type="button"
                           disabled={isPayer}
                           onClick={() => toggleExcluded(m.id)}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                             included
                               ? "border-teal-400/50 bg-teal-500/15 text-teal-200"
                               : "border-zinc-700 bg-zinc-950 text-zinc-400 line-through"
@@ -756,7 +756,7 @@ export default function QuickExpenseLogger({
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 ${cat.color}`}
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 ${cat.color}`}
                     >
                       <cat.Icon className="h-4 w-4" />
                     </span>
@@ -788,7 +788,7 @@ export default function QuickExpenseLogger({
                       type="button"
                       aria-label="Editar gasto"
                       onClick={() => startEdit(it)}
-                      className={`inline-flex h-7 w-7 items-center justify-center rounded-full border transition ${
+                      className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition ${
                         editingId === it.id
                           ? "border-amber-400/50 bg-amber-500/15 text-amber-300"
                           : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-teal-500/40 hover:bg-teal-500/10 hover:text-teal-300"
@@ -800,7 +800,7 @@ export default function QuickExpenseLogger({
                       type="button"
                       aria-label="Apagar gasto"
                       onClick={() => handleDeleteItem(it.id)}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

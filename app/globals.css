@@ -243,7 +243,8 @@ html.light [class~="bg-emerald-500"],
 html.light [class~="bg-emerald-600"],
 html.light [class~="bg-red-500"],
 html.light [class~="bg-red-600"],
-html.light [class~="bg-amber-500"] {
+html.light [class~="bg-amber-500"],
+html.light [class~="bg-orange-500"] {
   color: #ffffff !important;
 }
 
@@ -256,7 +257,8 @@ html.light [class~="bg-emerald-500"] *,
 html.light [class~="bg-emerald-600"] *,
 html.light [class~="bg-red-500"] *,
 html.light [class~="bg-red-600"] *,
-html.light [class~="bg-amber-500"] * {
+html.light [class~="bg-amber-500"] *,
+html.light [class~="bg-orange-500"] * {
   color: #ffffff !important;
 }
 

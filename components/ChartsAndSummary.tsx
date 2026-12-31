@@ -167,19 +167,15 @@ export default function ChartsAndSummary({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-zinc-100">FINANCEIRO WHV</h2>
 
-          <div
-            className="inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-950/80 p-1"
-            style={{ borderRadius: 9999 }}
-          >
+          <div className="inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/80 p-1">
             <button
               type="button"
               onClick={() => setChartMode("bars")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-[11px] font-semibold transition ${
                 chartMode === "bars"
                   ? "bg-zinc-800 text-teal-300 shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
-              style={{ borderRadius: 9999 }}
             >
               <BarChart3 className="h-3.5 w-3.5" />
               Mensal
@@ -187,12 +183,11 @@ export default function ChartsAndSummary({
             <button
               type="button"
               onClick={() => setChartMode("area")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-[11px] font-semibold transition ${
                 chartMode === "area"
                   ? "bg-zinc-800 text-teal-300 shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
-              style={{ borderRadius: 9999 }}
             >
               <TrendingUp className="h-3.5 w-3.5" />
               Acumulado
@@ -314,7 +309,7 @@ export default function ChartsAndSummary({
                       e.stopPropagation();
                       onRequestDeleteMonth(r.month);
                     }}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-700/70 bg-zinc-900/60 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-700/70 bg-zinc-900/60 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
                     aria-label={`Apagar ${r.label}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -421,7 +416,7 @@ export default function ChartsAndSummary({
                           e.stopPropagation();
                           onRequestDeleteMonth(r.month);
                         }}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-700/70 bg-zinc-900/60 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-700/70 bg-zinc-900/60 text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
                         aria-label={`Apagar ${r.label}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />

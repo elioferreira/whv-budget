@@ -689,7 +689,7 @@ export default function BudgetDashboard({
           <button
             type="button"
             onClick={() => setMenuOpen((p) => !p)}
-            className="rounded-full border border-zinc-800 bg-zinc-900/80 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-zinc-800"
+            className="rounded-xl border border-zinc-800 bg-zinc-900/80 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-zinc-800"
           >
             Olá, {profileName}
           </button>
@@ -1049,7 +1049,7 @@ export default function BudgetDashboard({
               </div>
               <button
                 onClick={() => setShowCloseModal(false)}
-                className="rounded-full p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1088,7 +1088,7 @@ export default function BudgetDashboard({
               </div>
               <button
                 onClick={() => setProfileModalOpen(false)}
-                className="rounded-full p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1163,7 +1163,7 @@ export default function BudgetDashboard({
               </div>
               <button
                 onClick={() => setGoalModalOpen(false)}
-                className="rounded-full p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1222,7 +1222,7 @@ export default function BudgetDashboard({
               </div>
               <button
                 onClick={() => setDeleteTargetMonth(null)}
-                className="rounded-full p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
               </button>
