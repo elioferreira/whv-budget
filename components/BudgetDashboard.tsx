@@ -966,6 +966,23 @@ export default function BudgetDashboard({
       {view === "home" && (
         <div className="space-y-4">
           <section className="whv-luxury-card flex min-h-[280px] flex-col justify-between rounded-3xl border border-zinc-700/50 p-6 shadow-2xl sm:min-h-[320px] sm:p-8">
+            <div className="whv-fx-dust" aria-hidden="true">
+              {Array.from({ length: 16 }).map((_, i) => (
+                <span
+                  key={i}
+                  style={
+                    {
+                      left: `${(i * 37 + 9) % 96}%`,
+                      "--dust-size": `${2 + (i % 3)}px`,
+                      "--dust-dur": `${9 + (i % 5) * 2.2}s`,
+                      "--dust-delay": `${-(i * 1.7)}s`,
+                      "--dust-drift": `${i % 2 === 0 ? 14 + (i % 4) * 6 : -(12 + (i % 4) * 5)}px`,
+                    } as React.CSSProperties
+                  }
+                />
+              ))}
+            </div>
+
             <div className="relative z-10 flex flex-1 flex-col items-center justify-center text-center">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-300">
                 Economia acumulada · NZD

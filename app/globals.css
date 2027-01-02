@@ -73,50 +73,64 @@ body {
   animation: whvToastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Hero do Início: aurora suave, no mesmo estilo do card de cotação */
+/* Hero do Início: poeira de luz subindo devagar */
 .whv-luxury-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #050506 0%, #0d0d12 55%, #0a1416 100%);
+  background: linear-gradient(180deg, #050506 0%, #0b0b10 60%, #0d1516 100%);
 }
 
-.whv-luxury-card::before,
-.whv-luxury-card::after {
-  content: "";
+.whv-fx-dust {
   position: absolute;
+  inset: 0;
   z-index: 0;
-  border-radius: 9999px;
-  filter: blur(48px);
+  overflow: hidden;
   pointer-events: none;
-  will-change: transform;
 }
 
-.whv-luxury-card::before {
-  width: 60%;
-  height: 130%;
-  left: -12%;
-  top: -40%;
+.whv-fx-dust span {
+  position: absolute;
+  bottom: -12px;
+  width: var(--dust-size, 3px);
+  height: var(--dust-size, 3px);
+  border-radius: 9999px;
   background: radial-gradient(
-    circle at center,
-    rgba(45, 212, 191, 0.28) 0%,
-    rgba(45, 212, 191, 0.09) 45%,
-    transparent 70%
+    circle,
+    rgba(153, 246, 228, 0.95) 0%,
+    rgba(45, 212, 191, 0.55) 40%,
+    transparent 72%
   );
-  animation: whvFxAuroraA 22s ease-in-out infinite;
+  box-shadow: 0 0 8px rgba(45, 212, 191, 0.45);
+  opacity: 0;
+  animation: whvDustRise var(--dust-dur, 12s) linear var(--dust-delay, 0s) infinite;
+  will-change: transform, opacity;
 }
 
-.whv-luxury-card::after {
-  width: 65%;
-  height: 140%;
-  right: -15%;
-  bottom: -45%;
+.whv-fx-dust span:nth-child(3n) {
   background: radial-gradient(
-    circle at center,
-    rgba(56, 189, 248, 0.22) 0%,
-    rgba(56, 189, 248, 0.08) 45%,
-    transparent 70%
+    circle,
+    rgba(186, 230, 253, 0.9) 0%,
+    rgba(56, 189, 248, 0.5) 40%,
+    transparent 72%
   );
-  animation: whvFxAuroraB 26s ease-in-out infinite;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+}
+
+@keyframes whvDustRise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.6);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(var(--dust-drift, 16px), calc(-100% - 340px), 0) scale(1.15);
+    opacity: 0;
+  }
 }
 
 /* Card de cotação: aurora suave (diferente do hero) */
@@ -479,6 +493,13 @@ html.light .whv-fx-card [class~="text-emerald-300"] {
 
 html.light .whv-fx-card [class~="text-teal-400"] {
   color: #5eead4 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whv-fx-dust span {
+    animation: none;
+    opacity: 0;
+  }
 }
 
 /* Cards com gradiente inline de Semanas */
