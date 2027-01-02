@@ -73,52 +73,50 @@ body {
   animation: whvToastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-@keyframes luxuryShift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-@keyframes luxurySheen {
-  0% { transform: translateX(-130%) rotate(12deg); opacity: 0; }
-  25% { opacity: 0.18; }
-  50% { opacity: 0.28; }
-  75% { opacity: 0.18; }
-  100% { transform: translateX(130%) rotate(12deg); opacity: 0; }
-}
-
+/* Hero do Início: aurora suave, no mesmo estilo do card de cotação */
 .whv-luxury-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(
-    120deg,
-    #050506 0%,
-    #0b0b0e 22%,
-    #17171c 44%,
-    #25252c 50%,
-    #17171c 56%,
-    #0b0b0e 78%,
-    #050506 100%
-  );
-  background-size: 220% 220%;
-  animation: luxuryShift 14s ease-in-out infinite;
+  background: linear-gradient(135deg, #050506 0%, #0d0d12 55%, #0a1416 100%);
 }
 
+.whv-luxury-card::before,
 .whv-luxury-card::after {
   content: "";
   position: absolute;
-  inset: -60%;
-  background: linear-gradient(
-    90deg,
-    transparent 25%,
-    rgba(255, 255, 255, 0.08) 43%,
-    rgba(255, 255, 255, 0.18) 50%,
-    rgba(255, 255, 255, 0.08) 57%,
-    transparent 75%
-  );
-  transform: translateX(-130%) rotate(12deg);
-  animation: luxurySheen 11s ease-in-out infinite;
+  z-index: 0;
+  border-radius: 9999px;
+  filter: blur(48px);
   pointer-events: none;
+  will-change: transform;
+}
+
+.whv-luxury-card::before {
+  width: 60%;
+  height: 130%;
+  left: -12%;
+  top: -40%;
+  background: radial-gradient(
+    circle at center,
+    rgba(45, 212, 191, 0.28) 0%,
+    rgba(45, 212, 191, 0.09) 45%,
+    transparent 70%
+  );
+  animation: whvFxAuroraA 22s ease-in-out infinite;
+}
+
+.whv-luxury-card::after {
+  width: 65%;
+  height: 140%;
+  right: -15%;
+  bottom: -45%;
+  background: radial-gradient(
+    circle at center,
+    rgba(56, 189, 248, 0.22) 0%,
+    rgba(56, 189, 248, 0.08) 45%,
+    transparent 70%
+  );
+  animation: whvFxAuroraB 26s ease-in-out infinite;
 }
 
 /* Card de cotação: aurora suave (diferente do hero) */
