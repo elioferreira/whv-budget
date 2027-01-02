@@ -936,7 +936,7 @@ export default function WalletManager({
                   <label className="mb-1 block text-[11px] text-zinc-400">
                     Valor alvo para 1 NZ$ (em R$)
                   </label>
-                  <div className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950 px-3.5 py-3">
+                  <div className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950 px-3.5 py-3 focus-within:border-teal-500">
                     <span className="text-sm font-bold text-zinc-400">R$</span>
                     <input
                       type="text"
@@ -947,7 +947,7 @@ export default function WalletManager({
                       onChange={(e) =>
                         setFxAlertTargetText(e.target.value.replace(/[^0-9.,-]/g, ""))
                       }
-                      className="w-full bg-transparent text-right text-lg font-black tabular-nums text-white placeholder:text-zinc-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
+                      className="w-full bg-transparent text-right text-lg font-black tabular-nums text-white placeholder:text-zinc-600 focus:outline-none"
                     />
                   </div>
 
@@ -1026,7 +1026,7 @@ export default function WalletManager({
             <div className="mt-3 grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
               <div>
                 <label className="mb-1 block text-[11px] text-zinc-400">Valor em NZ$</label>
-                <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5">
+                <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 focus-within:border-teal-500">
                   <span className="text-xs font-semibold text-zinc-400">NZ$</span>
                   <input
                     type="text"
@@ -1034,21 +1034,21 @@ export default function WalletManager({
                     placeholder="0,00"
                     value={simNzdText}
                     onChange={(e) => setSimNzdText(e.target.value.replace(/[^0-9.,-]/g, ""))}
-                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white placeholder:text-zinc-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
+                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white placeholder:text-zinc-600 focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
                 <label className="mb-1 block text-[11px] text-zinc-400">Cotação</label>
-                <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5">
+                <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 focus-within:border-teal-500">
                   <span className="text-xs font-semibold text-zinc-400">R$</span>
                   <input
                     type="text"
                     inputMode="decimal"
                     value={simRateText}
                     onChange={(e) => handleSimRateChange(e.target.value)}
-                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
+                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white focus:outline-none"
                   />
                 </div>
               </div>
@@ -1113,7 +1113,7 @@ export default function WalletManager({
 
               <div>
                 <label className="mb-1 block text-[11px] text-zinc-400">Valor aplicado</label>
-                <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5">
+                <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 focus-within:border-teal-500">
                   <span className="text-xs font-semibold text-zinc-400">R$</span>
                   <input
                     type="text"
@@ -1121,20 +1121,20 @@ export default function WalletManager({
                     placeholder="0,00"
                     value={applyValueText}
                     onChange={(e) => setApplyValueText(e.target.value.replace(/[^0-9.,-]/g, ""))}
-                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white placeholder:text-zinc-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
+                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white placeholder:text-zinc-600 focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
                 <label className="mb-1 block text-[11px] text-zinc-400">% do CDI</label>
-                <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5">
+                <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 focus-within:border-teal-500">
                   <input
                     type="text"
                     inputMode="numeric"
                     value={applyCdiPctText}
                     onChange={(e) => setApplyCdiPctText(e.target.value.replace(/[^0-9]/g, ""))}
-                    className="w-full bg-transparent text-sm font-bold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
+                    className="w-full bg-transparent text-sm font-bold text-white focus:outline-none"
                   />
                   <span className="text-xs font-semibold text-zinc-400">%</span>
                 </div>
