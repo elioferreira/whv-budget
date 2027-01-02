@@ -12,6 +12,8 @@ import {
   Trash2,
   Check,
   BellRing,
+  TrendingUp,
+  TrendingDown,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { GroupMember, QuickExpenseItem, QuickCategoryKey } from "@/types/budget";
@@ -82,7 +84,7 @@ function formatFxUpdatedAt(ts: number): string {
   });
 }
 
-type FxAlert = { target: number; direction: "above" | "below" };
+type FxAlert = { target: number; direction: "above" | "below"; startRate?: number };
 
 type Props = {
   userId: string;
@@ -135,6 +137,7 @@ export default function WalletManager({
   const [fxAlertTargetText, setFxAlertTargetText] = useState("");
   const [fxAlertDirection, setFxAlertDirection] = useState<"above" | "below">("above");
   const [fxAlertHit, setFxAlertHit] = useState(false);
+  const [fxAlertEditing, setFxAlertEditing] = useState(false);
   const fxNotifiedRef = useRef<string>("");
 
   const storageKey = `whv:br_applications:${userId}`;
@@ -212,6 +215,7 @@ export default function WalletManager({
         const next: FxAlert = {
           target,
           direction: parsed.direction === "below" ? "below" : "above",
+          startRate: Number(parsed.startRate) > 0 ? Number(parsed.startRate) : undefined,
         };
         setFxAlert(next);
         setFxAlertTargetText(String(target).replace(".", ","));
@@ -219,6 +223,55 @@ export default function WalletManager({
       }
     } catch {}
   }, [alertKey]);
+
+  // Sincroniza o alerta com a nuvem (entre aparelhos).
+  useEffect(() => {
+    let alive = true;
+    const loadCloudAlert = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("fx_alerts")
+          .select("*")
+          .eq("user_id", userId)
+          .maybeSingle();
+        if (!alive || error || !data) return;
+        const active = data.active !== false;
+        const target = Number(data.target);
+        if (active && target > 0) {
+          const next: FxAlert = {
+            target,
+            direction: data.direction === "below" ? "below" : "above",
+            startRate: Number(data.start_rate) > 0 ? Number(data.start_rate) : undefined,
+          };
+          setFxAlert(next);
+          setFxAlertTargetText(String(target).replace(".", ","));
+          setFxAlertDirection(next.direction);
+          try {
+            localStorage.setItem(alertKey, JSON.stringify(next));
+          } catch {}
+        } else if (!active) {
+          setFxAlert(null);
+          setFxAlertTargetText("");
+          try {
+            localStorage.removeItem(alertKey);
+          } catch {}
+        }
+      } catch {}
+    };
+    void loadCloudAlert();
+    const onOnline = () => void loadCloudAlert();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void loadCloudAlert();
+    };
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive = false;
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   // Busca a cotação NZD -> BRL e atualiza a cada 10 minutos.
   useEffect(() => {
@@ -276,29 +329,77 @@ export default function WalletManager({
       onToast("Informe um valor para o alerta.", true);
       return;
     }
-    const next: FxAlert = { target, direction: fxAlertDirection };
+    const sameAlert =
+      fxAlert && fxAlert.direction === fxAlertDirection && fxAlert.target === target;
+    const next: FxAlert = {
+      target,
+      direction: fxAlertDirection,
+      startRate: sameAlert ? fxAlert.startRate : currentFx,
+    };
     setFxAlert(next);
+    setFxAlertEditing(false);
     try {
       localStorage.setItem(alertKey, JSON.stringify(next));
     } catch {}
     fxNotifiedRef.current = "";
+    const res = await syncWrite(supabase, userId, {
+      kind: "upsert",
+      table: "fx_alerts",
+      payload: {
+        user_id: userId,
+        target: next.target,
+        direction: next.direction,
+        start_rate: next.startRate ?? null,
+        active: true,
+        updated_at: new Date().toISOString(),
+      },
+      onConflict: "user_id",
+    });
     if (typeof Notification !== "undefined" && Notification.permission === "default") {
       try {
         await Notification.requestPermission();
       } catch {}
     }
-    onToast("Alerta registrado!");
+    if (res.queued) onToast("Alerta registrado! Sem internet: salvo no aparelho.");
+    else if (!res.ok) onToast("Alerta salvo no aparelho, mas não sincronizou.", true);
+    else onToast("Alerta registrado!");
   }
 
-  function handleRemoveFxAlert() {
+  async function handleRemoveFxAlert() {
     setFxAlert(null);
     setFxAlertTargetText("");
+    setFxAlertEditing(false);
     fxNotifiedRef.current = "";
     try {
       localStorage.removeItem(alertKey);
     } catch {}
-    onToast("Alerta removido.");
+    const res = await syncWrite(supabase, userId, {
+      kind: "upsert",
+      table: "fx_alerts",
+      payload: {
+        user_id: userId,
+        target: 0,
+        direction: "above",
+        start_rate: null,
+        active: false,
+        updated_at: new Date().toISOString(),
+      },
+      onConflict: "user_id",
+    });
+    if (res.queued) onToast("Sem internet: remoção salva no aparelho.");
+    else onToast("Alerta removido.");
   }
+
+  const fxAlertProgress = (() => {
+    if (!fxAlert || fxAlertHit) return 0;
+    const start = fxAlert.startRate ?? 0;
+    if (!(start > 0)) return 0;
+    const total =
+      fxAlert.direction === "above" ? fxAlert.target - start : start - fxAlert.target;
+    if (total <= 0) return 0;
+    const done = fxAlert.direction === "above" ? currentFx - start : start - currentFx;
+    return Math.min(100, Math.max(0, (done / total) * 100));
+  })();
 
   const cdiPct = rates.cdi;
 
@@ -627,140 +728,213 @@ export default function WalletManager({
       {tab === "brasil" && (
         <div className="space-y-4">
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="flex items-center gap-1.5 text-sm font-bold text-white">
-                  <BellRing className="h-4 w-4 text-teal-400" />
+            <div className="whv-luxury-card rounded-2xl border border-zinc-700/70 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-400">
+                  <BellRing className="h-3.5 w-3.5 text-teal-400" />
                   Cotação NZD → BRL
-                </h2>
-                <p className="text-[11px] text-zinc-400">
-                  Valor do dólar neozelandês em reais
                 </p>
+                <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  {fxRate ? "Ao vivo" : "Orçamento"}
+                </span>
               </div>
-              <span className="shrink-0 rounded-full border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[10px] font-semibold text-zinc-400">
-                {fxRate ? "ao vivo" : "orçamento"}
-              </span>
-            </div>
 
-            <div className="mt-3 flex items-end justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-3">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-wide text-sky-400">
-                  1 NZ$
-                </p>
-                <p className="text-[11px] text-zinc-400">Dólar neozelandês</p>
+              <div className="mt-4 flex items-end justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-medium text-zinc-400">
+                    1 dólar neozelandês
+                  </p>
+                  <p className="mt-1 text-3xl font-black leading-none tracking-tight tabular-nums text-white">
+                    {formatBrl(currentFx)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[11px] text-zinc-400">1 real</p>
+                  <p className="text-sm font-bold tabular-nums text-zinc-200">
+                    NZ$ {(1 / currentFx).toFixed(2).replace(".", ",")}
+                  </p>
+                </div>
               </div>
-              <p className="text-base font-black tabular-nums text-white min-[380px]:text-xl">
-                {formatBrl(currentFx)}
+
+              <p className="mt-4 border-t border-white/10 pt-2.5 text-[10px] text-zinc-400">
+                {fxRate && fxUpdatedAt
+                  ? `Atualizado em ${formatFxUpdatedAt(fxUpdatedAt)}`
+                  : "Sem cotação ao vivo agora. Usando a cotação do orçamento."}
               </p>
             </div>
-            <p className="mt-2 text-[11px] text-zinc-500">
-              {fxRate && fxUpdatedAt
-                ? `Atualizado em ${formatFxUpdatedAt(fxUpdatedAt)}`
-                : "Sem cotação ao vivo agora. Usando a cotação do orçamento."}
-            </p>
 
-            <div className="mt-4 border-t border-zinc-800 pt-3">
-              <p className="text-xs font-bold text-white">Alerta de cotação</p>
-              <p className="text-[11px] text-zinc-400">
-                Avisa quando a cotação chegar no valor que você escolher
-              </p>
+            <div className="mt-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-white">Alerta de cotação</p>
+                  <p className="text-[11px] text-zinc-400">
+                    Avisa quando o valor chegar onde você quer
+                  </p>
+                </div>
+                {!fxAlert && (
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-950 text-zinc-400">
+                    <BellRing className="h-4 w-4" />
+                  </span>
+                )}
+              </div>
 
-              {fxAlert && (
+              {fxAlert && !fxAlertEditing ? (
                 <div
-                  className={`mt-2.5 rounded-xl border px-3 py-2.5 ${
+                  className={`mt-3 rounded-2xl border p-3.5 ${
                     fxAlertHit
                       ? "border-teal-500/40 bg-teal-950/40"
                       : "border-zinc-800 bg-zinc-950/70"
                   }`}
                 >
-                  <p
-                    className={`text-xs font-bold ${
-                      fxAlertHit ? "text-teal-300" : "text-white"
-                    }`}
-                  >
-                    {fxAlertHit ? "Alerta atingido!" : "Alerta ativo"}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-zinc-400">
-                    {fxAlert.direction === "above"
-                      ? `Avisar quando 1 NZ$ chegar em ${formatBrl(fxAlert.target)}`
-                      : `Avisar quando 1 NZ$ cair para ${formatBrl(fxAlert.target)}`}
-                  </p>
-                  {!fxAlertHit && (
-                    <p className="mt-1 text-[11px] font-semibold text-sky-400">
-                      Faltam {formatBrl(Math.abs(fxAlert.target - currentFx))}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                          fxAlertHit
+                            ? "bg-teal-500/20 text-teal-300"
+                            : "bg-zinc-800 text-zinc-200"
+                        }`}
+                      >
+                        <BellRing className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p
+                          className={`text-[11px] font-semibold ${
+                            fxAlertHit ? "text-teal-300" : "text-zinc-400"
+                          }`}
+                        >
+                          {fxAlertHit
+                            ? "Alerta atingido!"
+                            : fxAlert.direction === "above"
+                              ? "Avisar ao subir até"
+                              : "Avisar ao cair até"}
+                        </p>
+                        <p className="text-lg font-black leading-tight tabular-nums text-white">
+                          {formatBrl(fxAlert.target)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (fxAlert) {
+                            setFxAlertTargetText(String(fxAlert.target).replace(".", ","));
+                            setFxAlertDirection(fxAlert.direction);
+                          }
+                          setFxAlertEditing(true);
+                        }}
+                        aria-label="Alterar alerta"
+                        className="rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRemoveFxAlert}
+                        aria-label="Remover alerta"
+                        className="rounded-lg p-2 text-red-400 transition hover:bg-zinc-800 hover:text-red-300"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {fxAlertHit ? (
+                    <p className="mt-3 text-[11px] leading-snug text-zinc-300">
+                      A cotação de hoje ({formatBrl(currentFx)}) já está no valor que você pediu.
                     </p>
+                  ) : (
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between text-[10px] font-medium text-zinc-400">
+                        <span>Hoje: {formatBrl(currentFx)}</span>
+                        <span>Faltam {formatBrl(Math.abs(fxAlert.target - currentFx))}</span>
+                      </div>
+                      {fxAlertProgress > 0 && (
+                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-800">
+                          <div
+                            className="h-full rounded-full bg-teal-400"
+                            style={{ width: `${fxAlertProgress}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
+              ) : (
+                <div className="mt-3">
+                  <label className="mb-1 block text-[11px] text-zinc-400">
+                    Valor alvo para 1 NZ$ (em R$)
+                  </label>
+                  <div className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950 px-3.5 py-3">
+                    <span className="text-sm font-bold text-zinc-400">R$</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder="0,00"
+                      value={fxAlertTargetText}
+                      onChange={(e) =>
+                        setFxAlertTargetText(e.target.value.replace(/[^0-9.,-]/g, ""))
+                      }
+                      className="w-full bg-transparent text-right text-lg font-black tabular-nums text-white placeholder:text-zinc-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
+                    />
+                  </div>
 
-              <div className="mt-3">
-                <label className="mb-1 block text-[11px] text-zinc-400">
-                  Avisar quando 1 NZ$ chegar em
-                </label>
-                <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5">
-                  <span className="text-xs font-semibold text-zinc-400">R$</span>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    placeholder="0,00"
-                    value={fxAlertTargetText}
-                    onChange={(e) =>
-                      setFxAlertTargetText(e.target.value.replace(/[^0-9.,-]/g, ""))
-                    }
-                    className="w-full bg-transparent text-right text-sm font-bold tabular-nums text-white placeholder:text-zinc-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
-                  />
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFxAlertDirection("above")}
+                      className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-[11px] font-bold transition ${
+                        fxAlertDirection === "above"
+                          ? "border-teal-500/50 bg-teal-500/15 text-teal-200"
+                          : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      <TrendingUp className="h-3.5 w-3.5" />
+                      Quando subir
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFxAlertDirection("below")}
+                      className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-[11px] font-bold transition ${
+                        fxAlertDirection === "below"
+                          ? "border-teal-500/50 bg-teal-500/15 text-teal-200"
+                          : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      <TrendingDown className="h-3.5 w-3.5" />
+                      Quando cair
+                    </button>
+                  </div>
+
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={handleSaveFxAlert}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-teal-500/40 bg-teal-500/15 py-3 text-xs font-bold text-teal-200 transition hover:bg-teal-500/25"
+                    >
+                      <BellRing className="h-4 w-4" />
+                      {fxAlert ? "Salvar alteração" : "Registrar alerta"}
+                    </button>
+                    {fxAlert && (
+                      <button
+                        type="button"
+                        onClick={() => setFxAlertEditing(false)}
+                        className="rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-xs font-bold text-zinc-200 transition hover:bg-zinc-900"
+                      >
+                        Cancelar
+                      </button>
+                    )}
+                  </div>
+
+                  <p className="mt-2 text-[10px] leading-snug text-zinc-500">
+                    O aviso aparece com o app aberto. Autorize as notificações para receber um
+                    alerta no celular.
+                  </p>
                 </div>
-              </div>
-
-              <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-zinc-950 p-1">
-                <button
-                  type="button"
-                  onClick={() => setFxAlertDirection("above")}
-                  className={`rounded-lg py-2 text-[11px] font-bold transition ${
-                    fxAlertDirection === "above"
-                      ? "bg-zinc-800 text-white shadow-sm"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  Subir até o valor
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFxAlertDirection("below")}
-                  className={`rounded-lg py-2 text-[11px] font-bold transition ${
-                    fxAlertDirection === "below"
-                      ? "bg-zinc-800 text-white shadow-sm"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  Cair até o valor
-                </button>
-              </div>
-
-              <div className="mt-2 flex gap-2">
-                <button
-                  type="button"
-                  onClick={handleSaveFxAlert}
-                  className="w-full rounded-xl border border-teal-500/40 bg-teal-500/15 py-2.5 text-xs font-bold text-teal-200 transition hover:bg-teal-500/25"
-                >
-                  {fxAlert ? "Atualizar alerta" : "Registrar alerta"}
-                </button>
-                {fxAlert && (
-                  <button
-                    type="button"
-                    onClick={handleRemoveFxAlert}
-                    className="rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-xs font-bold text-zinc-200 transition hover:bg-zinc-900"
-                  >
-                    Remover
-                  </button>
-                )}
-              </div>
-
-              <p className="mt-2 text-[10px] leading-snug text-zinc-500">
-                O aviso aparece com o app aberto. Autorize as notificações para receber um
-                alerta no celular.
-              </p>
+              )}
             </div>
           </section>
 

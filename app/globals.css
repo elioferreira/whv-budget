@@ -396,6 +396,16 @@ html.light .whv-luxury-card [class~="hover:text-white"]:hover {
   color: #ffffff !important;
 }
 
+html.light .whv-luxury-card [class~="text-emerald-300"],
+html.light .whv-luxury-card [class~="text-emerald-400"] {
+  color: #6ee7b7 !important;
+}
+
+html.light .whv-luxury-card [class~="text-teal-300"],
+html.light .whv-luxury-card [class~="text-teal-400"] {
+  color: #5eead4 !important;
+}
+
 /* Cards com gradiente inline de Semanas */
 html.light .whv-week-earnings {
   background: linear-gradient(180deg, #ccfbf1 0%, #ffffff 60%) !important;
