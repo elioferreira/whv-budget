@@ -811,48 +811,7 @@ export default function WalletManager({
           )}
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
             <div className="whv-fx-card rounded-2xl border border-zinc-700/70 p-4">
-              <svg
-                className="pointer-events-none absolute inset-0 h-full w-full"
-                viewBox="0 0 400 140"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <defs>
-                  <linearGradient id="whvFxArea" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#2dd4bf" stopOpacity="0.22" />
-                    <stop offset="100%" stopColor="#2dd4bf" stopOpacity="0" />
-                  </linearGradient>
-                  <linearGradient id="whvFxLine" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#2dd4bf" stopOpacity="0" />
-                    <stop offset="55%" stopColor="#2dd4bf" stopOpacity="0.55" />
-                    <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.85" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M0 112 C 35 100, 55 118, 85 94 S 130 78, 160 88 S 205 58, 235 68 S 285 36, 315 50 S 365 22, 400 30 L 400 140 L 0 140 Z"
-                  fill="url(#whvFxArea)"
-                />
-                <path
-                  id="whvFxLinePath"
-                  d="M0 112 C 35 100, 55 118, 85 94 S 130 78, 160 88 S 205 58, 235 68 S 285 36, 315 50 S 365 22, 400 30"
-                  fill="none"
-                  stroke="url(#whvFxLine)"
-                  strokeWidth="1.5"
-                  vectorEffect="non-scaling-stroke"
-                />
-                <circle r="9" fill="#2dd4bf" opacity="0.25">
-                  <animateMotion dur="7s" repeatCount="indefinite">
-                    <mpath href="#whvFxLinePath" />
-                  </animateMotion>
-                </circle>
-                <circle r="3" fill="#5eead4">
-                  <animateMotion dur="7s" repeatCount="indefinite">
-                    <mpath href="#whvFxLinePath" />
-                  </animateMotion>
-                </circle>
-              </svg>
-
-              <div className="relative">
+              <div className="relative z-10">
                 <div className="flex items-center justify-between gap-2">
                   <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-400">
                     <BellRing className="h-3.5 w-3.5 text-teal-400" />

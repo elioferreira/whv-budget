@@ -121,11 +121,60 @@ body {
   pointer-events: none;
 }
 
-/* Card de cotação: linha de câmbio animada (diferente do hero) */
+/* Card de cotação: aurora suave (diferente do hero) */
 .whv-fx-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #050506 0%, #0d0d12 55%, #0a1416 100%);
+  background: linear-gradient(135deg, #050506 0%, #0b0b10 55%, #081012 100%);
+}
+
+.whv-fx-card::before,
+.whv-fx-card::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  border-radius: 9999px;
+  filter: blur(36px);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.whv-fx-card::before {
+  width: 65%;
+  height: 120%;
+  left: -10%;
+  top: -35%;
+  background: radial-gradient(
+    circle at center,
+    rgba(45, 212, 191, 0.3) 0%,
+    rgba(45, 212, 191, 0.1) 45%,
+    transparent 70%
+  );
+  animation: whvFxAuroraA 18s ease-in-out infinite;
+}
+
+.whv-fx-card::after {
+  width: 70%;
+  height: 130%;
+  right: -15%;
+  bottom: -45%;
+  background: radial-gradient(
+    circle at center,
+    rgba(56, 189, 248, 0.24) 0%,
+    rgba(56, 189, 248, 0.08) 45%,
+    transparent 70%
+  );
+  animation: whvFxAuroraB 22s ease-in-out infinite;
+}
+
+@keyframes whvFxAuroraA {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(35%, 25%, 0) scale(1.15); }
+}
+
+@keyframes whvFxAuroraB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.05); }
+  50% { transform: translate3d(-30%, -25%, 0) scale(0.95); }
 }
 
 /* Esconde a barra de rolagem só no celular */
