@@ -20,6 +20,31 @@ export type SyncOp = {
   match?: Record<string, unknown>;
 };
 
+/** O banco não tem a tabela/coluna pedida (ex.: falta rodar o SQL do projeto). */
+export function isMissingTableError(
+  error: { code?: string; message?: string } | string | null | undefined,
+): boolean {
+  if (!error) return false;
+  const code = typeof error === "string" ? "" : error.code ?? "";
+  const msg = (typeof error === "string" ? error : error.message ?? "").toLowerCase();
+  return (
+    code === "42P01" ||
+    code === "PGRST205" ||
+    msg.includes("could not find the table") ||
+    msg.includes("schema cache") ||
+    msg.includes("does not exist")
+  );
+}
+
+/** Nome da tabela ausente, quando a mensagem do Supabase permite descobrir. */
+export function missingTableName(
+  error: { message?: string } | string | null | undefined,
+): string | null {
+  const msg = typeof error === "string" ? error : error?.message ?? "";
+  const m = msg.match(/(?:table|relation)\s+'?(?:public\.)?([a-z0-9_]+)'?/i);
+  return m ? m[1] : null;
+}
+
 type StoredOp = SyncOp & { id: string; createdAt: number };
 
 export type SyncResult = {

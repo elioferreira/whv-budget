@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Shield, LogOut, Users, CreditCard, FilePlus2, User, Download, FileText, X, Sun, Moon } from "lucide-react";
+import { Shield, LogOut, Users, CreditCard, FilePlus2, User, Download, Upload, FileText, X, Sun, Moon, BellRing } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   computeRows,
@@ -17,7 +17,7 @@ import { parseNumber } from "@/lib/number";
 import { DEFAULT_FIXED } from "@/lib/defaults";
 import { useBudgetData } from "@/lib/useBudgetData";
 import { cleanFullName, cleanRevTag, fallbackNameFromEmail, memberDisplayName } from "@/lib/members";
-import { buildBackupJson, downloadTextFile, quickExpensesCsv } from "@/lib/export";
+import { buildBackupJson, downloadTextFile, parseBackupJson, quickExpensesCsv } from "@/lib/export";
 import { todayIsoLocal } from "@/lib/date";
 import type {
   FixedData,
@@ -105,6 +105,8 @@ export default function BudgetDashboard({
   const [profileNameInput, setProfileNameInput] = useState("");
   const [profileRevTagInput, setProfileRevTagInput] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setProfileName(displayName);
@@ -189,10 +191,55 @@ export default function BudgetDashboard({
 
   async function refreshQuickExpenses() {
     try {
-      const { data } = await supabase.from("quick_expenses").select("*");
-      if (data) {
-        setQuickExpenses(
-          data.map((r) => ({
+      const { data, error } = await supabase.from("quick_expenses").select("*");
+      if (data && !error) {
+        const mapped = data.map((r) => ({
+          id: String(r.id),
+          user_id: String(r.user_id),
+          category: r.category,
+          description: String(r.description ?? ""),
+          amount: Number(r.amount ?? 0),
+          paid_by: String(r.paid_by ?? r.user_id),
+          split_with: Array.isArray(r.split_with) ? r.split_with.map(String) : [],
+          expense_date: String(r.expense_date ?? ""),
+          settled: Boolean(r.settled),
+          settled_with: Array.isArray(r.settled_with) ? r.settled_with.map(String) : [],
+          created_at: String(r.created_at ?? ""),
+        }));
+        setQuickExpenses(mapped);
+        try {
+          localStorage.setItem(`whv:quick_cache:${userId}`, JSON.stringify(mapped));
+        } catch {}
+      }
+    } catch {}
+  }
+
+  useEffect(() => {
+    async function loadMembersAndExpenses() {
+      try {
+        const [{ data: profs, error: profsError }, { data: qExp, error: qExpError }] =
+          await Promise.all([
+            supabase.from("profiles").select("id, email, full_name, revtag"),
+            supabase.from("quick_expenses").select("*").order("created_at", { ascending: false }),
+          ]);
+
+        if (profs && !profsError) {
+          const mappedMembers = profs.map((p) => ({
+            id: String(p.id),
+            name:
+              (p.full_name && String(p.full_name).trim()) ||
+              fallbackNameFromEmail(p.email as string | null | undefined),
+            email: String(p.email ?? ""),
+            revtag: p.revtag ? String(p.revtag) : null,
+          }));
+          setMembers(mappedMembers);
+          try {
+            localStorage.setItem(`whv:members_cache:${userId}`, JSON.stringify(mappedMembers));
+          } catch {}
+        }
+
+        if (qExp && !qExpError) {
+          const mappedExpenses = qExp.map((r) => ({
             id: String(r.id),
             user_id: String(r.user_id),
             category: r.category,
@@ -204,54 +251,43 @@ export default function BudgetDashboard({
             settled: Boolean(r.settled),
             settled_with: Array.isArray(r.settled_with) ? r.settled_with.map(String) : [],
             created_at: String(r.created_at ?? ""),
-          }))
-        );
-      }
-    } catch {}
-  }
-
-  useEffect(() => {
-    async function loadMembersAndExpenses() {
-      try {
-        const [{ data: profs }, { data: qExp }] = await Promise.all([
-          supabase.from("profiles").select("id, email, full_name, revtag"),
-          supabase.from("quick_expenses").select("*").order("created_at", { ascending: false }),
-        ]);
-
-        if (profs) {
-          setMembers(
-            profs.map((p) => ({
-              id: String(p.id),
-              name:
-                (p.full_name && String(p.full_name).trim()) ||
-                fallbackNameFromEmail(p.email as string | null | undefined),
-              email: String(p.email ?? ""),
-              revtag: p.revtag ? String(p.revtag) : null,
-            }))
-          );
+          }));
+          setQuickExpenses(mappedExpenses);
+          try {
+            localStorage.setItem(`whv:quick_cache:${userId}`, JSON.stringify(mappedExpenses));
+          } catch {}
         }
 
-        if (qExp) {
-          setQuickExpenses(
-            qExp.map((r) => ({
-              id: String(r.id),
-              user_id: String(r.user_id),
-              category: r.category,
-              description: String(r.description ?? ""),
-              amount: Number(r.amount ?? 0),
-              paid_by: String(r.paid_by ?? r.user_id),
-              split_with: Array.isArray(r.split_with) ? r.split_with.map(String) : [],
-              expense_date: String(r.expense_date ?? ""),
-              settled: Boolean(r.settled),
-              settled_with: Array.isArray(r.settled_with) ? r.settled_with.map(String) : [],
-              created_at: String(r.created_at ?? ""),
-            }))
-          );
+        // Sem internet: usa a última cópia salva no aparelho.
+        if ((profsError || !profs) && (qExpError || !qExp)) {
+          try {
+            const cachedMembers = localStorage.getItem(`whv:members_cache:${userId}`);
+            if (cachedMembers) setMembers(JSON.parse(cachedMembers));
+            const cachedQuick = localStorage.getItem(`whv:quick_cache:${userId}`);
+            if (cachedQuick) setQuickExpenses(JSON.parse(cachedQuick));
+          } catch {}
         }
       } catch {}
     }
     loadMembersAndExpenses();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+
+  // Gastos anotados em tempo real (outro aparelho).
+  useEffect(() => {
+    const channel = supabase
+      .channel(`whv-expenses-${userId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "quick_expenses" },
+        () => void refreshQuickExpenses(),
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   useEffect(() => {
     const saved = localStorage.getItem("whv:theme");
@@ -327,6 +363,53 @@ export default function BudgetDashboard({
     () => computeWeeklyBase({ ...fixed, ...weekEarnings }),
     [fixed, weekEarnings]
   );
+
+  // Aviso quando os gastos anotados da semana chegam perto do orçamento.
+  useEffect(() => {
+    const weeklyBudget = weekBase.net;
+    if (!(weeklyBudget > 0)) return;
+    let total = 0;
+    try {
+      const raw = localStorage.getItem(`whv:quick:${userId}`);
+      const list = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(list)) {
+        for (const it of list) {
+          if (it?.week_processed) continue;
+          const amount = Number(it?.amount ?? 0);
+          const split = Array.isArray(it?.split_with) ? it.split_with : [];
+          const parts = Array.from(new Set([it?.paid_by ?? userId, ...split]));
+          total += split.length > 0 ? (parts.includes(userId) ? amount / parts.length : 0) : amount;
+        }
+      }
+    } catch {
+      total = 0;
+    }
+    if (total <= 0) return;
+    const ratio = total / weeklyBudget;
+    const level = ratio >= 1 ? 100 : ratio >= 0.8 ? 80 : 0;
+    if (level === 0) return;
+
+    const today = todayIsoLocal();
+    const key = `whv:budget_alert:${userId}`;
+    try {
+      const rawPrev = localStorage.getItem(key);
+      const prev = rawPrev ? JSON.parse(rawPrev) : null;
+      const sameDay = prev?.day === today && Number(prev?.level) >= level;
+      if (sameDay) return;
+      localStorage.setItem(key, JSON.stringify({ day: today, level }));
+      const msg =
+        level >= 100
+          ? `Limite da semana atingido: ${formatNzDollar(total)} de ${formatNzDollar(weeklyBudget)}.`
+          : `Você já usou ${Math.round(ratio * 100)}% do orçamento da semana (${formatNzDollar(total)} de ${formatNzDollar(weeklyBudget)}).`;
+      showMsg(msg, level >= 100);
+      try {
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          new Notification("WHV Finance", { body: msg });
+        }
+      } catch {}
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quickExpenses, pendingQuickCount, weekBase.net, userId]);
 
   const currentEntry: MonthEntry = entries[selectedMonth] ?? {
     month: selectedMonth, weeks: 0, fuel: 0, camping: 0, food: 0, internet: 0, leisure: 0, contingencies: 0,
@@ -421,6 +504,75 @@ export default function BudgetDashboard({
     } catch {
       showMsg("Não foi possível gerar a planilha", true);
     }
+  }
+
+  async function handleImportBackupFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || importing) return;
+    let parsed: ReturnType<typeof parseBackupJson>;
+    try {
+      parsed = parseBackupJson(await file.text());
+    } catch (err) {
+      showMsg(err instanceof Error ? err.message : "Backup inválido", true);
+      return;
+    }
+    if (parsed.entries.length === 0 && parsed.quickExpenses.length === 0) {
+      showMsg("Backup vazio: nada para importar.", true);
+      return;
+    }
+    const ok = window.confirm(
+      `Importar backup?\n${parsed.entries.length} meses e ${parsed.quickExpenses.length} gastos.\nOs meses com o mesmo nome serão substituídos.`
+    );
+    if (!ok) return;
+
+    setImporting(true);
+    try {
+      await persistFixed(parsed.fixed);
+
+      for (const entry of parsed.entries) {
+        setEntries((prev) => ({ ...prev, [entry.month]: entry }));
+        saveSnapshotLocal(entry.month, entry);
+        await persistEntry(entry, "Backup importado");
+      }
+
+      for (const ex of parsed.quickExpenses) {
+        await syncWrite(supabase, userId, {
+          kind: "upsert",
+          table: "quick_expenses",
+          payload: {
+            id: ex.id,
+            user_id: userId,
+            category: ex.category,
+            description: ex.description,
+            amount: ex.amount,
+            paid_by: ex.paid_by || userId,
+            split_with: ex.split_with,
+            expense_date: ex.expense_date || todayIsoLocal(),
+            settled: ex.settled,
+            settled_with: ex.settled_with ?? [],
+            week_processed: false,
+            created_at: ex.created_at || new Date().toISOString(),
+          },
+          onConflict: "id",
+        });
+      }
+
+      await refreshQuickExpenses();
+      showMsg(
+        `Backup importado: ${parsed.entries.length} meses e ${parsed.quickExpenses.length} gastos`
+      );
+    } catch {
+      showMsg("Não foi possível importar o backup", true);
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  function triggerImportBackup() {
+    setMenuOpen(false);
+    if (importing) return;
+    importInputRef.current?.click();
   }
 
   function updateDraft(field: keyof ExpenseDraft, value: number) {
@@ -749,6 +901,24 @@ export default function BudgetDashboard({
                   <Download className="h-4 w-4 text-teal-400" />
                   Backup completo (JSON)
                 </button>
+
+                <button
+                  type="button"
+                  onClick={triggerImportBackup}
+                  disabled={importing}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-zinc-200 transition hover:bg-zinc-800 disabled:opacity-60"
+                >
+                  <Upload className="h-4 w-4 text-teal-400" />
+                  {importing ? "Importando..." : "Importar backup (JSON)"}
+                </button>
+
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={handleImportBackupFile}
+                />
 
                 <button
                   type="button"

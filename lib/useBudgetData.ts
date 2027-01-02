@@ -56,6 +56,9 @@ export function useBudgetData(
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [pendingSync, setPendingSync] = useState(0);
+  const cacheKey = `whv:budget_cache:${userId}`;
+  const cacheReadyRef = useRef(false);
+  const reloadTimerRef = useRef<number | null>(null);
 
   const saveSnapshotLocal = useCallback(
     (month: string, entry: MonthEntry) => {
@@ -273,6 +276,10 @@ export function useBudgetData(
         try {
           localStorage.setItem(`whv:snaps:${userId}`, JSON.stringify(nextSnaps));
         } catch {}
+        cacheReadyRef.current = true;
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify({ fixed: loadedFixed, entries: map }));
+        } catch {}
         setEntries(map);
         setLoading(false);
         setLoadError(false);
@@ -288,14 +295,31 @@ export function useBudgetData(
           });
         }
       } catch {
+        // Sem internet: usa a última cópia salva no aparelho, se existir.
+        let restored = false;
         if (initial) {
-          setLoadError(true);
+          try {
+            const raw = localStorage.getItem(cacheKey);
+            if (raw) {
+              const cached = JSON.parse(raw) as { fixed?: FixedData; entries?: Record<string, MonthEntry> };
+              if (cached?.fixed && cached?.entries) {
+                setFixed({ ...DEFAULT_FIXED, ...cached.fixed });
+                setEntries(cached.entries);
+                cacheReadyRef.current = true;
+                restored = true;
+                showMsgRef.current("Sem internet: usando os dados salvos no aparelho.");
+              }
+            }
+          } catch {}
+        }
+        if (initial) {
+          setLoadError(!restored);
           setLoading(false);
         }
       }
       setPendingSync(pendingSyncCount(userId));
     },
-    [supabase, userId],
+    [supabase, userId, cacheKey],
   );
 
   useEffect(() => {
@@ -304,6 +328,43 @@ export function useBudgetData(
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
   }, [load]);
+
+  // Guarda uma cópia local para abrir o app sem internet.
+  useEffect(() => {
+    if (!cacheReadyRef.current) return;
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify({ fixed, entries }));
+    } catch {}
+  }, [fixed, entries, cacheKey]);
+
+  // Sincronização em tempo real entre aparelhos (Supabase Realtime).
+  useEffect(() => {
+    const scheduleReload = () => {
+      if (reloadTimerRef.current) window.clearTimeout(reloadTimerRef.current);
+      reloadTimerRef.current = window.setTimeout(() => {
+        void load(false);
+      }, 500);
+    };
+
+    const channel = supabase
+      .channel(`whv-budget-${userId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "fixed_data", filter: `user_id=eq.${userId}` },
+        scheduleReload,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "monthly_entries", filter: `user_id=eq.${userId}` },
+        scheduleReload,
+      )
+      .subscribe();
+
+    return () => {
+      if (reloadTimerRef.current) window.clearTimeout(reloadTimerRef.current);
+      void supabase.removeChannel(channel);
+    };
+  }, [supabase, userId, load]);
 
   const retry = useCallback(() => load(true), [load]);
 

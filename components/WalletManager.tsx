@@ -18,8 +18,10 @@ import type { GroupMember, QuickExpenseItem, QuickCategoryKey } from "@/types/bu
 import { isDebtSettled } from "@/lib/debts";
 import { parseNumber } from "@/lib/number";
 import { todayIsoLocal } from "@/lib/date";
-import { syncWrite } from "@/lib/sync";
+import { isMissingTableError, missingTableName, syncWrite } from "@/lib/sync";
 import { memberDisplayName, memberRevTag } from "@/lib/members";
+import { ensurePushSubscription } from "@/lib/push";
+import { cdiFactor, type CdiPoint } from "@/lib/cdi";
 
 type BrApplication = {
   id: string;
@@ -139,7 +141,11 @@ export default function WalletManager({
   const [fxAlertTargetText, setFxAlertTargetText] = useState("");
   const [fxAlertHit, setFxAlertHit] = useState(false);
   const [fxAlertEditing, setFxAlertEditing] = useState(false);
+  const [missingTables, setMissingTables] = useState<string[]>([]);
+  const [realtimeTick, setRealtimeTick] = useState(0);
+  const [cdiPoints, setCdiPoints] = useState<CdiPoint[]>([]);
   const fxNotifiedRef = useRef<string>("");
+  const warnedTablesRef = useRef<Set<string>>(new Set());
 
   const storageKey = `whv:br_applications:${userId}`;
   const alertKey = `whv:fx_alert:${userId}`;
@@ -171,6 +177,38 @@ export default function WalletManager({
     };
   }, []);
 
+  function reportMissingTable(table: string, error: unknown) {
+    if (!isMissingTableError(error as { code?: string; message?: string } | string | null)) return;
+    const name = missingTableName(error as { message?: string } | string | null) || table;
+    setMissingTables((prev) => (prev.includes(name) ? prev : [...prev, name]));
+    if (!warnedTablesRef.current.has(name)) {
+      warnedTablesRef.current.add(name);
+      onToast(`Tabela ${name} ausente no Supabase. Rode o SQL do projeto.`, true);
+    }
+  }
+
+  // Sincronização em tempo real da carteira entre aparelhos.
+  useEffect(() => {
+    const bump = () => setRealtimeTick((t) => t + 1);
+    const channel = supabase
+      .channel(`whv-wallet-${userId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "br_applications", filter: `user_id=eq.${userId}` },
+        bump,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "fx_alerts", filter: `user_id=eq.${userId}` },
+        bump,
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+
   // Carrega aplicações da nuvem (se a tabela existir). Se falhar, usa só o aparelho.
   useEffect(() => {
     let alive = true;
@@ -180,7 +218,12 @@ export default function WalletManager({
           .from("br_applications")
           .select("*")
           .order("created_at", { ascending: false });
-        if (!alive || error || !Array.isArray(data) || data.length === 0) return;
+        if (!alive) return;
+        if (error) {
+          reportMissingTable("br_applications", error);
+          return;
+        }
+        if (!Array.isArray(data) || data.length === 0) return;
         const cloud: BrApplication[] = data.map((row) => ({
           id: String(row.id),
           date: String(row.date ?? ""),
@@ -199,7 +242,7 @@ export default function WalletManager({
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [userId, realtimeTick]);
 
   useEffect(() => {
     setSimRateText(String(exchangeRate || 3.03));
@@ -233,7 +276,12 @@ export default function WalletManager({
           .select("*")
           .eq("user_id", userId)
           .maybeSingle();
-        if (!alive || error || !data) return;
+        if (!alive) return;
+        if (error) {
+          reportMissingTable("fx_alerts", error);
+          return;
+        }
+        if (!data) return;
         const active = data.active !== false;
         const target = Number(data.target);
         if (active && target > 0) {
@@ -268,7 +316,7 @@ export default function WalletManager({
       document.removeEventListener("visibilitychange", onVisible);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [userId, realtimeTick]);
 
   // Busca a cotação NZD -> BRL e atualiza a cada 10 minutos.
   useEffect(() => {
@@ -342,7 +390,6 @@ export default function WalletManager({
       payload: {
         user_id: userId,
         target: next.target,
-        direction: isDownFxAlert(next) ? "below" : "above",
         start_rate: next.startRate ?? null,
         active: true,
         updated_at: new Date().toISOString(),
@@ -354,10 +401,20 @@ export default function WalletManager({
         await Notification.requestPermission();
       } catch {}
     }
+    void ensurePushSubscription(supabase, userId);
     if (res.queued) onToast("Alerta registrado! Sem internet: salvo no aparelho.");
-    else if (!res.ok) onToast("Alerta salvo no aparelho, mas não sincronizou.", true);
-    else onToast("Alerta registrado!");
+    else if (!res.ok) {
+      reportMissingTable("fx_alerts", res.error);
+      onToast("Alerta salvo no aparelho, mas não sincronizou.", true);
+    } else onToast("Alerta registrado!");
   }
+
+  useEffect(() => {
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      void ensurePushSubscription(supabase, userId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   async function handleRemoveFxAlert() {
     setFxAlert(null);
@@ -373,7 +430,6 @@ export default function WalletManager({
       payload: {
         user_id: userId,
         target: 0,
-        direction: "above",
         start_rate: null,
         active: false,
         updated_at: new Date().toISOString(),
@@ -402,14 +458,40 @@ export default function WalletManager({
     [applications]
   );
 
+  // CDI diário real do BCB para o período das aplicações.
+  useEffect(() => {
+    const dates = applications.map((a) => a.date).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+    if (dates.length === 0) {
+      setCdiPoints([]);
+      return;
+    }
+    const from = dates.sort()[0];
+    let alive = true;
+    fetch(`/api/cdi?from=${from}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!alive || !data) return;
+        const points = Array.isArray(data.points) ? (data.points as CdiPoint[]) : [];
+        setCdiPoints(points);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [applications]);
+
   const appValueNow = useMemo(() => {
     return (app: BrApplication) => {
+      if (cdiPoints.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(app.date)) {
+        const factor = cdiFactor(cdiPoints, app.date, todayIsoLocal(), app.cdiPercent);
+        if (factor > 1) return app.amountBrl * factor;
+      }
       const days = daysSince(app.date);
       const annualRate = (cdiPct / 100) * (app.cdiPercent / 100);
       const dailyRate = Math.pow(1 + annualRate, 1 / 365) - 1;
       return app.amountBrl * Math.pow(1 + dailyRate, days);
     };
-  }, [cdiPct]);
+  }, [cdiPct, cdiPoints]);
 
   const currentBrlTotal = useMemo(() => {
     return applications.reduce((sum, app) => sum + appValueNow(app), 0);
@@ -721,6 +803,12 @@ export default function WalletManager({
 
       {tab === "brasil" && (
         <div className="space-y-4">
+          {missingTables.length > 0 && (
+            <div className="rounded-2xl border border-red-500/40 bg-red-950/30 p-3.5 text-[11px] leading-snug text-red-200">
+              Falta criar no Supabase: <strong>{missingTables.join(", ")}</strong>. Rode os
+              arquivos SQL do projeto no SQL Editor do Supabase.
+            </div>
+          )}
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
             <div className="whv-luxury-card rounded-2xl border border-zinc-700/70 p-4">
               <div className="flex items-center justify-between gap-2">

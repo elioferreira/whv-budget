@@ -131,6 +131,7 @@ export default function QuickExpenseLogger({
   const [excludedIds, setExcludedIds] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [syncTick, setSyncTick] = useState(0);
   const autoAppliedRef = useRef(false);
 
   const storageKey = `whv:quick:${userId}`;
@@ -218,6 +219,22 @@ export default function QuickExpenseLogger({
 
     return () => {
       mounted = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, syncTick]);
+
+  // Anotações criadas em outro aparelho aparecem aqui sozinhas.
+  useEffect(() => {
+    const channel = supabase
+      .channel(`whv-quick-${userId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "quick_expenses" },
+        () => setSyncTick((t) => t + 1),
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);

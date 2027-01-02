@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
+import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
 const defaultUrl = process.env.VERCEL_URL
@@ -58,6 +59,7 @@ export default function RootLayout({
           }}
         />
         {children}
+        <ServiceWorkerRegister />
       </body>
     </html>
   );
