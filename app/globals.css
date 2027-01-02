@@ -121,6 +121,13 @@ body {
   pointer-events: none;
 }
 
+/* Card de cotação: linha de câmbio animada (diferente do hero) */
+.whv-fx-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #050506 0%, #0d0d12 55%, #0a1416 100%);
+}
+
 /* Esconde a barra de rolagem só no celular */
 @media (max-width: 767px) {
   html,
@@ -407,6 +414,23 @@ html.light .whv-luxury-card [class~="text-emerald-400"] {
 
 html.light .whv-luxury-card [class~="text-teal-300"],
 html.light .whv-luxury-card [class~="text-teal-400"] {
+  color: #5eead4 !important;
+}
+
+/* Card de cotação continua escuro nos dois temas */
+html.light .whv-fx-card [class~="text-white"] {
+  color: #fafafa !important;
+}
+
+html.light .whv-fx-card [class~="text-zinc-400"] {
+  color: #a1a1aa !important;
+}
+
+html.light .whv-fx-card [class~="text-emerald-300"] {
+  color: #6ee7b7 !important;
+}
+
+html.light .whv-fx-card [class~="text-teal-400"] {
   color: #5eead4 !important;
 }
 
