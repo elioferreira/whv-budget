@@ -2,7 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type SyncTable = "monthly_entries" | "fixed_data" | "quick_expenses";
+export type SyncTable = "monthly_entries" | "fixed_data" | "quick_expenses" | "br_applications";
 
 export type SyncOp = {
   kind: "upsert" | "insert" | "update" | "delete";

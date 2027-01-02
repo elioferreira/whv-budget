@@ -8,6 +8,9 @@ import {
   Wifi,
   Sparkles,
   Package,
+  Pencil,
+  Trash2,
+  Check,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { GroupMember, QuickExpenseItem, QuickCategoryKey } from "@/types/budget";
@@ -108,6 +111,8 @@ export default function WalletManager({
   const [applyCdiPctText, setApplyCdiPctText] = useState("102");
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [rates, setRates] = useState({ selic: 13.75, cdi: 13.65 });
 
   const storageKey = `whv:br_applications:${userId}`;
 
@@ -122,24 +127,74 @@ export default function WalletManager({
   }, [storageKey]);
 
   useEffect(() => {
+    let alive = true;
+    fetch("/api/rates")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!alive || !data) return;
+        if (Number(data.selic) > 0 && Number(data.cdi) > 0) {
+          setRates({ selic: Number(data.selic), cdi: Number(data.cdi) });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Carrega aplicações da nuvem (se a tabela existir). Se falhar, usa só o aparelho.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from("br_applications")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (!alive || error || !Array.isArray(data) || data.length === 0) return;
+        const cloud: BrApplication[] = data.map((row) => ({
+          id: String(row.id),
+          date: String(row.date ?? ""),
+          institution: String(row.institution ?? ""),
+          amountBrl: Number(row.amount_brl ?? 0),
+          cdiPercent: Number(row.cdi_percent ?? 102),
+          createdAt: String(row.created_at ?? new Date().toISOString()),
+        }));
+        setApplications(cloud);
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(cloud));
+        } catch {}
+      } catch {}
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+
+  useEffect(() => {
     setSimRateText(String(exchangeRate || 3.03));
   }, [exchangeRate]);
 
-  const cdiPct = 13.65;
+  const cdiPct = rates.cdi;
 
   const appliedTotalBrl = useMemo(
     () => applications.reduce((sum, a) => sum + Number(a.amountBrl || 0), 0),
     [applications]
   );
 
-  const currentBrlTotal = useMemo(() => {
-    return applications.reduce((sum, app) => {
+  const appValueNow = useMemo(() => {
+    return (app: BrApplication) => {
       const days = daysSince(app.date);
       const annualRate = (cdiPct / 100) * (app.cdiPercent / 100);
       const dailyRate = Math.pow(1 + annualRate, 1 / 365) - 1;
-      return sum + app.amountBrl * Math.pow(1 + dailyRate, days);
-    }, 0);
-  }, [applications]);
+      return app.amountBrl * Math.pow(1 + dailyRate, days);
+    };
+  }, [cdiPct]);
+
+  const currentBrlTotal = useMemo(() => {
+    return applications.reduce((sum, app) => sum + appValueNow(app), 0);
+  }, [applications, appValueNow]);
 
   const yieldBrlTotal = Math.max(0, currentBrlTotal - appliedTotalBrl);
 
@@ -170,6 +225,52 @@ export default function WalletManager({
     } catch {}
   }
 
+  async function syncApplication(kind: "save" | "delete", app: BrApplication) {
+    const res = await syncWrite(supabase, userId, {
+      kind: kind === "delete" ? "delete" : "upsert",
+      table: "br_applications",
+      payload:
+        kind === "delete"
+          ? undefined
+          : {
+              id: app.id,
+              user_id: userId,
+              date: app.date,
+              institution: app.institution,
+              amount_brl: app.amountBrl,
+              cdi_percent: app.cdiPercent,
+              created_at: app.createdAt,
+            },
+      onConflict: kind === "delete" ? undefined : "id",
+      match: kind === "delete" ? { id: app.id } : undefined,
+    });
+    if (res.queued) onToast("Sem internet: salvo no aparelho.");
+  }
+
+  function resetForm() {
+    setEditingId(null);
+    setApplyDate("");
+    setApplyInstitution("");
+    setApplyValueText("");
+    setApplyCdiPctText("102");
+  }
+
+  function handleEditApplication(app: BrApplication) {
+    setEditingId(app.id);
+    setApplyDate(app.date ? app.date.split("-").reverse().join("/") : "");
+    setApplyInstitution(app.institution);
+    setApplyValueText(String(app.amountBrl).replace(".", ","));
+    setApplyCdiPctText(String(app.cdiPercent || 102));
+  }
+
+  function handleDeleteApplication(app: BrApplication) {
+    if (!window.confirm("Apagar esta aplicação?")) return;
+    saveApplications(applications.filter((a) => a.id !== app.id));
+    if (editingId === app.id) resetForm();
+    void syncApplication("delete", app);
+    onToast("Aplicação apagada.");
+  }
+
   function handleRegisterApplication() {
     const val = parseNumber(applyValueText);
     const pct = parseNumber(applyCdiPctText) || 102;
@@ -191,6 +292,23 @@ export default function WalletManager({
       }
     }
 
+    if (editingId) {
+      const updated: BrApplication = {
+        id: editingId,
+        date: isoDate,
+        institution: applyInstitution.trim(),
+        amountBrl: val,
+        cdiPercent: pct,
+        createdAt:
+          applications.find((a) => a.id === editingId)?.createdAt ?? new Date().toISOString(),
+      };
+      saveApplications(applications.map((a) => (a.id === editingId ? updated : a)));
+      resetForm();
+      void syncApplication("save", updated);
+      onToast("Aplicação atualizada!");
+      return;
+    }
+
     const newApp: BrApplication = {
       id: crypto.randomUUID(),
       date: isoDate,
@@ -201,9 +319,8 @@ export default function WalletManager({
     };
 
     saveApplications([newApp, ...applications]);
-    setApplyDate("");
-    setApplyInstitution("");
-    setApplyValueText("");
+    resetForm();
+    void syncApplication("save", newApp);
     onToast("Aplicação registrada!");
   }
 
@@ -391,7 +508,7 @@ export default function WalletManager({
                 <p className="text-[10px] font-bold uppercase tracking-wide text-sky-400">
                   Recebido em NZD
                 </p>
-                <p className="mt-1.5 text-xl font-black tabular-nums text-white">
+                <p className="mt-1.5 text-base font-black tabular-nums text-white min-[380px]:text-xl">
                   {formatNzd(availableNzd)}
                 </p>
                 <p className="mt-1 text-[11px] leading-snug text-zinc-400">
@@ -403,7 +520,7 @@ export default function WalletManager({
                 <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-400">
                   Aplicado no Brasil
                 </p>
-                <p className="mt-1.5 text-xl font-black tabular-nums text-white">
+                <p className="mt-1.5 text-base font-black tabular-nums text-white min-[380px]:text-xl">
                   {formatBrl(appliedTotalBrl)}
                 </p>
                 <p className="mt-1 text-[11px] leading-snug text-zinc-400">
@@ -428,7 +545,7 @@ export default function WalletManager({
               Simule quanto vira em reais antes de enviar
             </p>
 
-            <div className="mt-3 grid grid-cols-2 gap-3">
+            <div className="mt-3 grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
               <div>
                 <label className="mb-1 block text-[11px] text-zinc-400">Valor em NZ$</label>
                 <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5">
@@ -459,6 +576,23 @@ export default function WalletManager({
               </div>
             </div>
 
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setSimNzdText(availableNzd.toFixed(2).replace(".", ","))}
+                className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[11px] font-semibold text-zinc-300 transition hover:bg-zinc-900"
+              >
+                Usar tudo
+              </button>
+              <button
+                type="button"
+                onClick={() => setSimNzdText((availableNzd / 2).toFixed(2).replace(".", ","))}
+                className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[11px] font-semibold text-zinc-300 transition hover:bg-zinc-900"
+              >
+                50%
+              </button>
+            </div>
+
             <div className="mt-3 flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-3">
               <span className="text-xs text-zinc-400">Você recebe</span>
               <span className="text-base font-black tabular-nums text-emerald-400">
@@ -473,11 +607,13 @@ export default function WalletManager({
               Registre cada valor que você colocou para render
             </p>
 
-            <div className="mt-3 grid grid-cols-2 gap-3">
+            <div className="mt-3 grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
               <div>
                 <label className="mb-1 block text-[11px] text-zinc-400">Data</label>
                 <input
                   type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
                   placeholder="dd/mm/aaaa"
                   value={applyDate}
                   onChange={(e) => setApplyDate(e.target.value)}
@@ -489,6 +625,7 @@ export default function WalletManager({
                 <label className="mb-1 block text-[11px] text-zinc-400">Instituição</label>
                 <input
                   type="text"
+                  autoComplete="off"
                   placeholder="Ex.: Nubank"
                   value={applyInstitution}
                   onChange={(e) => setApplyInstitution(e.target.value)}
@@ -526,19 +663,30 @@ export default function WalletManager({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleRegisterApplication}
-              className="mt-3 w-full rounded-xl border border-teal-500/40 bg-teal-500/15 py-3 text-xs font-bold text-teal-200 transition hover:bg-teal-500/25"
-            >
-              Registrar aplicação
-            </button>
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={handleRegisterApplication}
+                className="w-full rounded-xl border border-teal-500/40 bg-teal-500/15 py-3 text-xs font-bold text-teal-200 transition hover:bg-teal-500/25"
+              >
+                {editingId ? "Salvar alteração" : "Registrar aplicação"}
+              </button>
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-xs font-bold text-zinc-200 transition hover:bg-zinc-900"
+                >
+                  Cancelar
+                </button>
+              )}
+            </div>
           </section>
 
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
             <h2 className="text-sm font-bold text-white">Rendimento no Brasil</h2>
             <p className="text-[11px] text-zinc-400">
-              Calculado com a Selic e o CDI de hoje
+              Calculado com a Selic e o CDI de hoje (Banco Central)
             </p>
 
             <div className="mt-4 grid grid-cols-2 gap-3">
@@ -561,11 +709,15 @@ export default function WalletManager({
             <div className="grid grid-cols-3 gap-2 text-xs">
               <div>
                 <p className="text-[11px] text-zinc-400">Selic</p>
-                <p className="mt-0.5 font-bold text-white">13,75%</p>
+                <p className="mt-0.5 font-bold text-white">
+                  {rates.selic.toFixed(2).replace(".", ",")}%
+                </p>
               </div>
               <div>
                 <p className="text-[11px] text-zinc-400">CDI</p>
-                <p className="mt-0.5 font-bold text-white">13,65%</p>
+                <p className="mt-0.5 font-bold text-white">
+                  {rates.cdi.toFixed(2).replace(".", ",")}%
+                </p>
               </div>
               <div>
                 <p className="text-[11px] text-zinc-400">
@@ -577,6 +729,80 @@ export default function WalletManager({
               </div>
             </div>
           </section>
+
+          {applications.length > 0 && (
+            <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 shadow-sm">
+              <h2 className="text-sm font-bold text-white">Minhas aplicações</h2>
+              <p className="text-[11px] text-zinc-400">
+                Cada valor aplicado e quanto já rende
+              </p>
+
+              <div className="mt-3 space-y-3">
+                {applications.map((app) => {
+                  const now = appValueNow(app);
+                  const gain = Math.max(0, now - app.amountBrl);
+                  const isEditing = editingId === app.id;
+                  return (
+                    <div
+                      key={app.id}
+                      className={`rounded-xl border p-3.5 ${
+                        isEditing
+                          ? "border-teal-500/40 bg-zinc-950/70"
+                          : "border-zinc-800 bg-zinc-950/70"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-white">
+                            {app.institution}
+                          </p>
+                          <p className="text-[11px] text-zinc-400">
+                            {formatShortDatePt(app.date)} · {app.cdiPercent}% do CDI
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleEditApplication(app)}
+                            aria-label="Editar aplicação"
+                            className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteApplication(app)}
+                            aria-label="Apagar aplicação"
+                            className="rounded-lg p-1.5 text-red-400 transition hover:bg-zinc-800 hover:text-red-300"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                          <p className="text-[10px] text-zinc-400">Aplicado</p>
+                          <p className="font-bold tabular-nums text-white">
+                            {formatBrl(app.amountBrl)}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-[10px] text-zinc-400">Hoje</p>
+                          <p className="font-bold tabular-nums text-white">
+                            {formatBrl(now)}
+                          </p>
+                          <p className="text-[10px] font-semibold tabular-nums text-emerald-400">
+                            +{formatBrl(gain)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
       )}
 
@@ -733,7 +959,8 @@ export default function WalletManager({
                           onClick={() => settleFriendExpenses(friend.friendId)}
                           className="flex w-full items-center justify-center gap-2 rounded-xl border border-teal-500/40 bg-teal-500/15 py-2.5 text-xs font-bold text-teal-200 transition hover:bg-teal-500/25"
                         >
-                          Abrir Revolut e pagar
+                          <Check className="h-4 w-4" />
+                          Marcar como pago
                         </button>
                       </>
                     )}
