@@ -3,7 +3,6 @@
 create table if not exists public.fx_alerts (
   user_id uuid primary key references auth.users(id) on delete cascade,
   target numeric not null default 0,
-  direction text not null default 'above' check (direction in ('above', 'below')),
   start_rate numeric,
   active boolean not null default true,
   updated_at timestamptz not null default now()

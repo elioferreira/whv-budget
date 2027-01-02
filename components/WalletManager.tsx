@@ -12,8 +12,6 @@ import {
   Trash2,
   Check,
   BellRing,
-  TrendingUp,
-  TrendingDown,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { GroupMember, QuickExpenseItem, QuickCategoryKey } from "@/types/budget";
@@ -84,7 +82,11 @@ function formatFxUpdatedAt(ts: number): string {
   });
 }
 
-type FxAlert = { target: number; direction: "above" | "below"; startRate?: number };
+type FxAlert = { target: number; startRate?: number };
+
+function isDownFxAlert(alert: FxAlert): boolean {
+  return alert.startRate != null && alert.startRate > 0 && alert.target < alert.startRate;
+}
 
 type Props = {
   userId: string;
@@ -135,7 +137,6 @@ export default function WalletManager({
   const [fxUpdatedAt, setFxUpdatedAt] = useState<number | null>(null);
   const [fxAlert, setFxAlert] = useState<FxAlert | null>(null);
   const [fxAlertTargetText, setFxAlertTargetText] = useState("");
-  const [fxAlertDirection, setFxAlertDirection] = useState<"above" | "below">("above");
   const [fxAlertHit, setFxAlertHit] = useState(false);
   const [fxAlertEditing, setFxAlertEditing] = useState(false);
   const fxNotifiedRef = useRef<string>("");
@@ -214,12 +215,10 @@ export default function WalletManager({
       if (target > 0) {
         const next: FxAlert = {
           target,
-          direction: parsed.direction === "below" ? "below" : "above",
           startRate: Number(parsed.startRate) > 0 ? Number(parsed.startRate) : undefined,
         };
         setFxAlert(next);
         setFxAlertTargetText(String(target).replace(".", ","));
-        setFxAlertDirection(next.direction);
       }
     } catch {}
   }, [alertKey]);
@@ -240,12 +239,10 @@ export default function WalletManager({
         if (active && target > 0) {
           const next: FxAlert = {
             target,
-            direction: data.direction === "below" ? "below" : "above",
             startRate: Number(data.start_rate) > 0 ? Number(data.start_rate) : undefined,
           };
           setFxAlert(next);
           setFxAlertTargetText(String(target).replace(".", ","));
-          setFxAlertDirection(next.direction);
           try {
             localStorage.setItem(alertKey, JSON.stringify(next));
           } catch {}
@@ -303,12 +300,11 @@ export default function WalletManager({
       setFxAlertHit(false);
       return;
     }
-    const hit =
-      fxAlert.direction === "above"
-        ? currentFx >= fxAlert.target
-        : currentFx <= fxAlert.target;
+    const hit = isDownFxAlert(fxAlert)
+      ? currentFx <= fxAlert.target
+      : currentFx >= fxAlert.target;
     setFxAlertHit(hit);
-    const sig = `${fxAlert.direction}:${fxAlert.target}`;
+    const sig = `${fxAlert.target}`;
     if (hit && fxNotifiedRef.current !== sig) {
       fxNotifiedRef.current = sig;
       onToast(`Cotação em ${formatBrl(currentFx)}: alerta atingido!`);
@@ -329,11 +325,9 @@ export default function WalletManager({
       onToast("Informe um valor para o alerta.", true);
       return;
     }
-    const sameAlert =
-      fxAlert && fxAlert.direction === fxAlertDirection && fxAlert.target === target;
+    const sameAlert = fxAlert && fxAlert.target === target;
     const next: FxAlert = {
       target,
-      direction: fxAlertDirection,
       startRate: sameAlert ? fxAlert.startRate : currentFx,
     };
     setFxAlert(next);
@@ -348,7 +342,7 @@ export default function WalletManager({
       payload: {
         user_id: userId,
         target: next.target,
-        direction: next.direction,
+        direction: isDownFxAlert(next) ? "below" : "above",
         start_rate: next.startRate ?? null,
         active: true,
         updated_at: new Date().toISOString(),
@@ -394,10 +388,10 @@ export default function WalletManager({
     if (!fxAlert || fxAlertHit) return 0;
     const start = fxAlert.startRate ?? 0;
     if (!(start > 0)) return 0;
-    const total =
-      fxAlert.direction === "above" ? fxAlert.target - start : start - fxAlert.target;
+    const down = isDownFxAlert(fxAlert);
+    const total = down ? start - fxAlert.target : fxAlert.target - start;
     if (total <= 0) return 0;
-    const done = fxAlert.direction === "above" ? currentFx - start : start - currentFx;
+    const done = down ? start - currentFx : currentFx - start;
     return Math.min(100, Math.max(0, (done / total) * 100));
   })();
 
@@ -740,21 +734,13 @@ export default function WalletManager({
                 </span>
               </div>
 
-              <div className="mt-4 flex items-end justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-medium text-zinc-400">
-                    1 dólar neozelandês
-                  </p>
-                  <p className="mt-1 text-3xl font-black leading-none tracking-tight tabular-nums text-white">
-                    {formatBrl(currentFx)}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-[11px] text-zinc-400">1 real</p>
-                  <p className="text-sm font-bold tabular-nums text-zinc-200">
-                    NZ$ {(1 / currentFx).toFixed(2).replace(".", ",")}
-                  </p>
-                </div>
+              <div className="mt-4">
+                <p className="text-[11px] font-medium text-zinc-400">
+                  1 dólar neozelandês
+                </p>
+                <p className="mt-1 text-3xl font-black leading-none tracking-tight tabular-nums text-white">
+                  {formatBrl(currentFx)}
+                </p>
               </div>
 
               <p className="mt-4 border-t border-white/10 pt-2.5 text-[10px] text-zinc-400">
@@ -804,11 +790,7 @@ export default function WalletManager({
                             fxAlertHit ? "text-teal-300" : "text-zinc-400"
                           }`}
                         >
-                          {fxAlertHit
-                            ? "Alerta atingido!"
-                            : fxAlert.direction === "above"
-                              ? "Avisar ao subir até"
-                              : "Avisar ao cair até"}
+                          {fxAlertHit ? "Alerta atingido!" : "Avisar quando chegar em"}
                         </p>
                         <p className="text-lg font-black leading-tight tabular-nums text-white">
                           {formatBrl(fxAlert.target)}
@@ -821,7 +803,6 @@ export default function WalletManager({
                         onClick={() => {
                           if (fxAlert) {
                             setFxAlertTargetText(String(fxAlert.target).replace(".", ","));
-                            setFxAlertDirection(fxAlert.direction);
                           }
                           setFxAlertEditing(true);
                         }}
@@ -880,33 +861,6 @@ export default function WalletManager({
                       }
                       className="w-full bg-transparent text-right text-lg font-black tabular-nums text-white placeholder:text-zinc-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40"
                     />
-                  </div>
-
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setFxAlertDirection("above")}
-                      className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-[11px] font-bold transition ${
-                        fxAlertDirection === "above"
-                          ? "border-teal-500/50 bg-teal-500/15 text-teal-200"
-                          : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
-                      }`}
-                    >
-                      <TrendingUp className="h-3.5 w-3.5" />
-                      Quando subir
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFxAlertDirection("below")}
-                      className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-[11px] font-bold transition ${
-                        fxAlertDirection === "below"
-                          ? "border-teal-500/50 bg-teal-500/15 text-teal-200"
-                          : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
-                      }`}
-                    >
-                      <TrendingDown className="h-3.5 w-3.5" />
-                      Quando cair
-                    </button>
                   </div>
 
                   <div className="mt-3 flex gap-2">
